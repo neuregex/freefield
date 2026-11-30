@@ -167,15 +167,27 @@ class Downloads:
     @staticmethod
     def _alive(job: dict) -> bool:
         """Is the process of this download still the one that wrote it? A pid can come back after a restart."""
-        pid = job.get("pid")
         try:
-            os.kill(int(pid), 0)
-        except (OSError, TypeError, ValueError):
+            pid = int(job.get("pid"))
+            if pid <= 0:
+                return False
+            if os.name == "nt":
+                if pid > 0xffffffff:
+                    return False
+                # Signal 0 sends Ctrl+C on Windows. Poll a waitable process handle instead.
+                import _winapi
+                handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid)
+                try:
+                    return _winapi.WaitForSingleObject(handle, 0) == _winapi.WAIT_TIMEOUT
+                finally:
+                    _winapi.CloseHandle(handle)
+            os.kill(pid, 0)
+        except (OSError, TypeError, ValueError, OverflowError):
             return False
         started = job.get("pid_start")
         if started:
             try:
-                stat = Path(f"/proc/{int(pid)}/stat").read_text()
+                stat = Path(f"/proc/{pid}/stat").read_text()
                 return stat[stat.rindex(")") + 2:].split()[19] == started
             except (OSError, ValueError, IndexError):
                 pass
