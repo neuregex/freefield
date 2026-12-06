@@ -246,9 +246,10 @@ def main() -> None:
     problem = gpu_problem()
 
     provider, studio_url, gateway_url = where()
+    backend_name = os.environ.get("FREEFIELD_BACKEND_NAME", provider)
     env = {**os.environ, "FREEFIELD_POD": "1", "FREEFIELD_TOKEN": token, "FREEFIELD_PASSCODE": passcode, "FREEFIELD_OUT": str(DATA / "out"),
            "FREEFIELD_SHARED_HISTORY": "1",   # one owner: every browser with the passcode sees the same history
-           "FREEFIELD_BACKEND_NAME": os.environ.get("FREEFIELD_BACKEND_NAME", provider),
+           "FREEFIELD_BACKEND_NAME": backend_name,
            "FREEFIELD_MAX_UPLOAD_MB": os.environ.get("FREEFIELD_MAX_UPLOAD_MB", "1024"),
            "FREEFIELD_PUBLIC_URL": os.environ.get("FREEFIELD_PUBLIC_URL", gateway_url or ""),   # links a studio elsewhere can open
            "FREEFIELD_GPU_PROBLEM": json.dumps(problem) if problem else ""}   # the studio shows it too
@@ -303,7 +304,7 @@ def main() -> None:
         lines.append(f"  ! {problem['text']}")
     here = "this machine" if provider == "this computer" else "this pod"
     lines.append(f"  Your own studio instead, in its .env: COMFY_BASE_URL={gateway_url or f'<port {GATEWAY_PORT} of {here}>'}"
-                 f" and FREEFIELD_TOKEN={token}")
+                 f" and FREEFIELD_TOKEN={token} and FREEFIELD_BACKEND_NAME={backend_name}")
     if provider == "this computer":
         lines.append("  `docker stop <container>` stops it; the models and the history stay in the volume.")
     else:

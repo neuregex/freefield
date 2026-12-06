@@ -87,7 +87,7 @@ const READY_LOG = [
   "Freefield is ready on this computer.",
   "  Open:      http://127.0.0.1:3000/?key=Zq0vSECRET",
   "  Passcode:  Zq0vSECRET   (kept in /workspace/freefield/passcode; FREEFIELD_PASSCODE sets your own)",
-  "  Your own studio instead, in its .env: COMFY_BASE_URL=<port 8000 of this machine> and FREEFIELD_TOKEN=tok123",
+  "  Your own studio instead, in its .env: COMFY_BASE_URL=<port 8000 of this machine> and FREEFIELD_TOKEN=tok123 and FREEFIELD_BACKEND_NAME=this computer",
   "========================================================================",
 ].join("\n");
 
