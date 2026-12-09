@@ -41,6 +41,13 @@ async def fake_hf():
 
 
 async def main():
+    if os.name == "nt":
+        from unittest.mock import patch
+        # Even a signal numbered zero can interrupt the entire download console.
+        with patch.object(os, "kill", side_effect=AssertionError("sent a console signal")):
+            assert gateway.Downloads._alive({"pid": os.getpid()})
+            assert not gateway.Downloads._alive({"pid": 0})
+            assert not gateway.Downloads._alive({"pid": os.getpid() + 2 ** 32})
     hf_runner = web.AppRunner(await fake_hf()); await hf_runner.setup(); await web.TCPSite(hf_runner, "127.0.0.1", 18301).start()
     gw = web.AppRunner(gateway.make_app()); await gw.setup(); await web.TCPSite(gw, "127.0.0.1", 18300).start()
     base, h = "http://127.0.0.1:18300", {"Authorization": "Bearer t0k"}
