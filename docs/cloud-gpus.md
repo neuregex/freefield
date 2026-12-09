@@ -158,16 +158,23 @@ The volume `freefield` keeps the models and the history between runs. Open the l
 | `FREEFIELD_COMFY_ARGS` | — | extra ComfyUI flags, e.g. `--lowvram` |
 | `FREEFIELD_TUNNEL` | off | `1`: also open a Cloudflare quick tunnel (https) to the studio |
 | `FREEFIELD_DATA` | `/workspace/freefield` | models, history and the two keys |
+| `FREEFIELD_BACKEND_NAME` | the machine provider | name the studio shows for this backend; it also has to be in your own studio's `.env` (see below) |
 
 ## Your own studio, the pod's GPU
 
 Port 8000 is the backend alone, behind its token: a studio running on your computer (`npm run serve`) can use the
-pod's GPU instead. The log prints both values for your `.env`:
+pod's GPU instead. The log prints all three values for your `.env`:
 
 ```
 COMFY_BASE_URL=https://abc123xyz-8000.proxy.runpod.net
 FREEFIELD_TOKEN=…
+FREEFIELD_BACKEND_NAME=…
 ```
+
+`FREEFIELD_BACKEND_NAME` is the one that is easy to miss: without it the studio treats the backend as one that scales
+to zero, so the GPU pill reads "GPU asleep" while the pod is running, `GET /api/models` answers 404 ("this backend does
+not download its own models"), the Models panel cannot show or download packs, and the lite versions stay off. Any name
+works: it only tells the studio that this backend is always on.
 
 RunPod's proxy closes any request that takes longer than 100 seconds, so a large upload over a slow connection can
 fail there. The studio inside the pod does not have that problem: its uploads go from your browser to the pod once.
