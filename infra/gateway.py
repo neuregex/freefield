@@ -228,7 +228,7 @@ class Downloads:
         unknown = [n for n in names if n not in self.packs]
         if not names or unknown:
             return 400, {"error": f"unknown pack {', '.join(unknown) or '(none)'}; packs: {', '.join(self.packs)}"}
-        todo = {(m["repo"], m["file"]): m for n in names for m in self.packs[n]["models"] if not self.has(m)}
+        todo = {(m["dir"], m["name"]): m for n in names for m in self.packs[n]["models"] if not self.has(m)}
         if not todo:
             return 200, {"nothing": True}   # every file is here already
         need = sum(m["gb"] for m in todo.values())

@@ -297,6 +297,15 @@
     "default": false,
     "lite": "video-h3-lite"
   },
+  "video-h3-combat": {
+    "apps": [
+      "h3-combat"
+    ],
+    "download_gb": 53.14,
+    "needs_hf_token": false,
+    "gated": {},
+    "default": false
+  },
   "video-h3-lite": {
     "apps": [
       "extend-video",

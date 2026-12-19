@@ -16,47 +16,47 @@
       "tier": 8,
       "full": 5,
       "lite": 57,
-      "offload": 54,
+      "offload": 55,
       "no": 2
     },
     {
       "tier": 12,
       "full": 62,
       "lite": 1,
-      "offload": 53,
+      "offload": 54,
       "no": 2
     },
     {
       "tier": 16,
       "full": 63,
       "lite": 3,
-      "offload": 50,
+      "offload": 51,
       "no": 2
     },
     {
       "tier": 24,
       "full": 72,
       "lite": 38,
-      "offload": 8,
+      "offload": 9,
       "no": 0
     },
     {
       "tier": 32,
-      "full": 118,
+      "full": 119,
       "lite": 0,
       "offload": 0,
       "no": 0
     },
     {
       "tier": 48,
-      "full": 118,
+      "full": 119,
       "lite": 0,
       "offload": 0,
       "no": 0
     },
     {
       "tier": 80,
-      "full": 118,
+      "full": 119,
       "lite": 0,
       "offload": 0,
       "no": 0
@@ -9303,6 +9303,66 @@
       "modal_gpu": "L40S (48 GB), by phases",
       "measured_peak_gb": 50.54,
       "measured_on": "H100 · 20261024-172353-h100"
+    },
+    {
+      "id": "h3-combat",
+      "name": "H3 Combat",
+      "section": "video",
+      "pack": "video-h3-combat",
+      "status": "ready",
+      "versions": {
+        "full": {
+          "whole_gb": 53.13,
+          "largest_phase": "encode",
+          "largest_phase_gb": 27.14
+        }
+      },
+      "tiers": {
+        "8": {
+          "full": "offload"
+        },
+        "12": {
+          "full": "offload"
+        },
+        "16": {
+          "full": "offload"
+        },
+        "24": {
+          "full": "offload"
+        },
+        "32": {
+          "full": "fits"
+        },
+        "48": {
+          "full": "fits"
+        },
+        "80": {
+          "full": "fits"
+        }
+      },
+      "ram_gb": {
+        "full": 62
+      },
+      "measured": null,
+      "whole_gb": 53.13,
+      "phases_gb": {
+        "encode": 27.14,
+        "denoise": 22.57,
+        "denoise2": 0.0,
+        "decode": 3.42,
+        "aux": 0.0
+      },
+      "largest_phase": "encode",
+      "largest_phase_gb": 27.14,
+      "optional_gb": 0.01,
+      "biggest_file": {
+        "name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+        "gb": 27.14
+      },
+      "verdict_24gb": "needs Modal",
+      "modal_gpu": "L40S (48 GB), by phases",
+      "measured_peak_gb": null,
+      "measured_on": null
     },
     {
       "id": "h3-photo",

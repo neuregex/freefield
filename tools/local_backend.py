@@ -147,16 +147,17 @@ def download(models: Path, names: list[str], dry_run: bool) -> None:
         wanted = [f"{n}-lite" if f"{n}-lite" in all_packs else n for n in full]
     else:
         wanted = names
-    files = {(m["repo"], m["file"]): m for n in wanted for m in all_packs[n]["models"]}
+    files = {(m["dir"], m["name"]): m for n in wanted for m in all_packs[n]["models"]}
     missing = lambda: [m for m in files.values() if not (models / m["dir"] / m["name"]).exists()]  # noqa: E731
     todo = missing()
     print(f"{len(files)} files in {', '.join(wanted)}; {len(todo)} missing, {sum(m['gb'] for m in todo):.1f} GB", flush=True)
     if dry_run:
         for m in todo:
-            print(f"  {m['dir']}/{m['name']}  {m['gb']:.2f} GB  {m['repo']}{'  (gated)' if m.get('gated') else ''}")
+            print(f"  {m['dir']}/{m['name']}  {m['gb']:.2f} GB  {m.get('repo') or m['url']}{'  (gated)' if m.get('gated') else ''}")
         return
     sys.path.insert(0, str(ROOT / "infra"))
     import hf  # infra/hf.py: which token, and what Hugging Face says about it
+    from model_download import download_url
 
     models.mkdir(parents=True, exist_ok=True)
     with one_at_a_time(models / ".download.lock"):
@@ -199,18 +200,22 @@ def download(models: Path, names: list[str], dry_run: bool) -> None:
             dest.parent.mkdir(parents=True, exist_ok=True)
             job["current"] = {"file": key, "gb": m["gb"]}
             status.save()
-            get = lambda t: hf_hub_download(repo_id=m["repo"], filename=m["file"],  # noqa: E731
-                                            local_dir=tmp / m["repo"].replace("/", "__"), token=t)
+            remote = m.get("repo") or m["url"]
             try:
-                try:
-                    path = get(tok or False)
-                except Exception as e:
-                    # a token Hugging Face refuses fails public files too: those still come without it
-                    if not (tok and not m.get("gated") and getattr(getattr(e, "response", None), "status_code", None) == 401):
-                        raise
-                    path = get(False)
+                if "url" in m:
+                    path = download_url(m, tmp)
+                else:
+                    get = lambda t: hf_hub_download(repo_id=remote, filename=m["file"],  # noqa: E731
+                                                    local_dir=tmp / remote.replace("/", "__"), token=t)
+                    try:
+                        path = get(tok or False)
+                    except Exception as e:
+                        # a token Hugging Face refuses fails public files too: those still come without it
+                        if not (tok and not m.get("gated") and getattr(getattr(e, "response", None), "status_code", None) == 401):
+                            raise
+                        path = get(False)
             except Exception as e:  # gated, renamed upstream, network
-                failed += 1
+                failed += not m.get("optional", False)
                 code = getattr(getattr(e, "response", None), "status_code", None)
                 if code == 401:
                     reason = "token_invalid" if tok else "token_missing"
@@ -220,7 +225,7 @@ def download(models: Path, names: list[str], dry_run: bool) -> None:
                     reason = "failed"
                 first = (str(e).strip().splitlines() or [""])[0][:160]
                 print(f"  ✗ {m['name']}  {type(e).__name__}: {first}", flush=True)
-                if (reason, m["repo"]) in told:
+                if (reason, remote) in told:
                     pass
                 elif reason == "token_invalid":
                     print(f"    Hugging Face did not take the token ({'HF_TOKEN' if source == 'env' else source}): paste a "
@@ -231,8 +236,8 @@ def download(models: Path, names: list[str], dry_run: bool) -> None:
                 elif reason == "license":
                     print(f"    this Hugging Face account has not accepted the license yet: {hf.license_page(m['repo'])} "
                           "(then Check again in the studio's Models panel)", flush=True)
-                told.add((reason, m["repo"]))
-                status.data["failed"][key] = {"repo": m["repo"], "file": m["file"], "gated": bool(m.get("gated")),
+                told.add((reason, remote))
+                status.data["failed"][key] = {"repo": remote, "file": m["file"], "gated": bool(m.get("gated")),
                                               "reason": reason, "error": f"{type(e).__name__}: {first}", "at": now()}
             else:
                 shutil.move(path, dest)

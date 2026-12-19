@@ -10,22 +10,24 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
 
 import modal
+from infra.model_download import download_url
 
 from infra.modal_profile import enforce as _enforce_profile
 
 ROOT = Path(__file__).resolve().parent.parent
 if modal.is_local():   # on your machine, before modal run/deploy creates anything; never inside containers
     _enforce_profile(ROOT)
-COMFYUI_COMMIT = "e3bee7ffcb7d6547ed0bcd15221792f3b8646b17"   # 2026-10-19, ComfyUI 0.42.0+
+COMFYUI_COMMIT = "4fcb66254e833ef1f22a81f8bcdd033b57579618"   # ComfyUI 0.46.4
 COMFY_API_PROXY = "comfy-api-proxy==0.1.6"
 COMFY_DIR = "/comfyui"
 MODELS_DIR = "/models"
-MODEL_DIRS = ["diffusion_models", "text_encoders", "vae", "loras", "checkpoints", "clip_vision",
+MODEL_DIRS = ["diffusion_models", "text_encoders", "vae", "vae_approx", "loras", "checkpoints", "clip_vision",
               "latent_upscale_models", "upscale_models", "model_patches", "geometry_estimation",
               "background_removal", "frame_interpolation", "audio_encoders", "embeddings", "detection"]
 
@@ -58,7 +60,7 @@ def build_image() -> modal.Image:
         .run_commands(
             f"git clone https://github.com/Comfy-Org/ComfyUI.git {COMFY_DIR}",
             f"cd {COMFY_DIR} && git checkout {COMFYUI_COMMIT}",
-            f"pip install -r {COMFY_DIR}/requirements.txt",
+            f"pip install -r {COMFY_DIR}/requirements.txt torchaudio",
         )
         .pip_install(COMFY_API_PROXY, "aiohttp", "huggingface_hub[hf-xet]")   # hf-xet: fast downloads (hf_transfer is gone in hub 1.x)
     )
@@ -81,39 +83,56 @@ def build_image() -> modal.Image:
 
 
 # ---------------------------------------------------------------- runtime helpers (run inside containers)
-def ensure_models(models: list[dict], token: str | None = None) -> tuple[list[str], dict[str, str]]:
+def ensure_models(models: list[dict], token: str | None = None, on_file=None) -> tuple[list[str], dict[str, str]]:
     """Download any missing model file into the volume.
 
-    Returns (names fetched, {name: reason} for files that could not be fetched). One failure
-    does not stop the others: a gated repo whose license was not accepted only costs the
-    apps that need it.
+    Downloads to local container NVMe (/tmp) first with direct HTTPS CDN
+    (HF_HUB_DISABLE_XET=1) to avoid Modal FUSE slowdowns and Xet CAS stalls,
+    then copies into /models.
     """
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
     from huggingface_hub import hf_hub_download
 
     fetched: list[str] = []
     failed: dict[str, str] = {}
-    tmp = Path(MODELS_DIR) / ".incoming"
     for m in models:
         name = m["file"].rsplit("/", 1)[-1]
         dest = Path(MODELS_DIR) / m["dir"] / name
         if dest.exists() and dest.stat().st_size > 0:
+            print(f"  = {name}  (cached)", flush=True)
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         t0 = time.time()
+        source = m.get("url") or m["repo"]
+        part = None
         try:
-            path = hf_hub_download(repo_id=m["repo"], filename=m["file"], local_dir=tmp / m["repo"].replace("/", "__"),
-                                   token=token or os.environ.get("HF_TOKEN"))
+            with tempfile.TemporaryDirectory(prefix="freefield-incoming-", dir="/tmp") as tmp:
+                if "url" in m:
+                    path = download_url(m, Path(tmp))
+                else:
+                    path = hf_hub_download(repo_id=m["repo"], filename=m["file"], local_dir=tmp,
+                                           token=token or os.environ.get("HF_TOKEN"))
+                t1 = time.time()
+                with open(path, "rb") as src, tempfile.NamedTemporaryFile(
+                    dir=dest.parent, suffix=".part", prefix=f".{dest.name}.", delete=False
+                ) as dst:
+                    part = Path(dst.name)
+                    shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
+                os.replace(part, dest)
         except Exception as e:  # gated, renamed upstream, network
             reason = f"{type(e).__name__}: {(str(e).strip().splitlines() or [''])[0][:200]}"
-            failed[name] = f"{m['repo']}: {reason}"
-            print(f"  ✗ {name}  {failed[name]}")
-            if "401" in reason or "403" in reason or "gated" in reason.lower():
-                print(f"    accept the license at https://huggingface.co/{m['repo']} with the account behind HF_TOKEN")
+            failed[name] = f"{source}: {reason}"
+            print(f"  ✗ {name}  {failed[name]}", flush=True)
+            if "repo" in m and ("401" in reason or "403" in reason or "gated" in reason.lower()):
+                print(f"    accept the license at https://huggingface.co/{m['repo']} with the account behind HF_TOKEN", flush=True)
             continue
-        shutil.move(path, dest)
+        finally:
+            if part is not None:
+                part.unlink(missing_ok=True)
+        if on_file is not None:
+            on_file()
         fetched.append(name)
-        print(f"  ↓ {name}  {m.get('gb', 0):.2f} GB  {time.time() - t0:.0f}s")
-    shutil.rmtree(tmp, ignore_errors=True)
+        print(f"  ↓ {name}  {m.get('gb', 0):.2f} GB  dl={t1 - t0:.0f}s  copy={time.time() - t1:.0f}s", flush=True)
     return fetched, failed
 
 

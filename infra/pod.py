@@ -98,7 +98,7 @@ def plan(names: list[str]) -> tuple[int, float]:
         say("FREEFIELD_PACKS=none: no models downloaded (the smoke apps still run)")
         return 0, 0.0
     all_packs = packs()
-    files = {(m["repo"], m["file"]): m for n in names for m in all_packs[n]["models"]}
+    files = {(m["dir"], m["name"]): m for n in names for m in all_packs[n]["models"]}
     todo = [m for m in files.values() if not (MODELS / m["dir"] / m["name"]).exists()]
     need = sum(m["gb"] for m in todo)
     free = shutil.disk_usage(DATA).free / 1e9

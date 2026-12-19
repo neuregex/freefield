@@ -314,20 +314,21 @@ def build(api: dict, app_id: str, name: str | None, section: str | None, source:
                                           ("diffusion_models", "denoise"))
             known = files.get(base)
             if known:
-                m = {"repo": known["repo"], "file": known["file"], "dir": known["dir"], "gb": known["gb"],
+                m = {**{k: known[k] for k in ("repo", "url", "sha256") if k in known},
+                     "file": known["file"], "dir": known["dir"], "gb": known["gb"],
                      "phase": phases.get(base, guess_phase)}
                 if known.get("gated"):
                     m["gated"] = True
                 if known.get("license"):
                     m["license"] = known["license"]
                 models.append(m)
-                report["models"].append(f"{base}  {known['repo']}  {known['gb']} GB  ({m['phase']})")
+                report["models"].append(f"{base}  {known.get('repo') or known['url']}  {known['gb']} GB  ({m['phase']})")
             else:
                 models.append({"repo": "TODO/unknown", "file": base, "dir": guess_dir, "gb": 0.001, "phase": guess_phase})
                 report["unknown"].append(f"{base}  (loaded by {n['class_type']} {nid}.{k}; folder guessed as {guess_dir})")
 
     # pack
-    known_bases = [m["file"].rsplit("/", 1)[-1] for m in models if m["repo"] != "TODO/unknown"]
+    known_bases = [m["file"].rsplit("/", 1)[-1] for m in models if m.get("repo") != "TODO/unknown"]
     pack = app_id
     if known_bases and not report["unknown"]:
         common = set.intersection(*(in_packs[b] for b in known_bases))
@@ -375,7 +376,12 @@ def validate(app: dict, api: dict, root: Path = ROOT) -> tuple[list[str], list[s
         shutil.copytree(root / "server", t / "server")
         shutil.copytree(root / "schema", t / "schema")
         shutil.copy(root / "package.json", t / "package.json")
-        (t / "node_modules").symlink_to(root / "node_modules", target_is_directory=True)
+        try:
+            (t / "node_modules").symlink_to(root / "node_modules", target_is_directory=True)
+        except OSError as error:
+            if getattr(error, "winerror", None) != 1314:
+                raise
+            shutil.copytree(root / "node_modules", t / "node_modules")
         d = t / "apps" / app["id"]
         d.mkdir(parents=True)
         (d / "app.json").write_text(json.dumps(app, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -111,6 +111,9 @@ async function wakeOnce() {
 
 window.addEventListener("unhandledrejection", (e) => {
   if (e.reason?.name === "AbortError") return;
+  const stack = String(e.reason?.stack || "");
+  if (/(?:chrome|moz|edge|safari)-extension:\/\//i.test(stack)) return;
+  if (stack.includes("://") && !stack.includes(location.origin)) return;
   toast(String(e.reason?.message || e.reason), { error: true });
 });
 boot();

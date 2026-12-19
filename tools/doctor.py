@@ -125,7 +125,8 @@ def check_hf(packs: list[str], with_lab: bool) -> None:
     repos: dict[str, tuple[str, bool | None, str]] = {}   # repo -> (file, gated, where)
     for pack in packs:
         for m in json.loads((ROOT / "packs" / f"{pack}.json").read_text(encoding="utf-8")).get("models", []):
-            repos.setdefault(m["repo"], (m["file"], bool(m.get("gated")), pack))
+            if "repo" in m:
+                repos.setdefault(m["repo"], (m["file"], bool(m.get("gated")), pack))
     if with_lab:   # LoRAs only the lab uses; their gating is not recorded, so ask the Hub
         for c in json.loads((ROOT / "lab" / "cases.json").read_text(encoding="utf-8"))["cases"]:
             for l in c.get("loras", []) + c.get("loras_download", []):

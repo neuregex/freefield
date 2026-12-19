@@ -1,0 +1,493 @@
+{
+  "$schema": "../../schema/app.schema.json",
+  "id": "h3-combat",
+  "name": "H3 Combat",
+  "section": "video",
+  "summary": "Create fantasy combat clips with MiniMax H3, reference images, and generated sound.",
+  "pack": "video-h3-combat",
+  "status": "ready",
+  "workflow": "workflow.api.json",
+  "source": {
+    "template": "NPChocdungAI-Minimax H3-Combat-clean.json",
+    "comfyui": "0.46.4",
+    "notes": "Ep4 Ref2VA chain converted for API submission on ComfyUI 0.46.4. Uses the INT8 CLIP encoder, direct input bindings, and native generated audio. Frontend-only grouping, preview and bypassed LoRAs are removed."
+  },
+  "inputs": [
+    {
+      "id": "prompt",
+      "type": "textarea",
+      "label": "Prompt",
+      "required": true,
+      "default": "A silver-haired elf knight crosses a misty stone bridge at dusk. Pink sparks drift over the parapet as the wind rustles her cloak and water rushes below.",
+      "help": "For reference scenes, paste the whole six-field prompt and match its picture numbers to your uploads. Write affirmative directions for CFG 1.",
+      "bind": [
+        {
+          "node": "265",
+          "field": "prompt"
+        }
+      ]
+    },
+    {
+      "id": "ref1",
+      "type": "image",
+      "label": "Picture 1 — Character sheet",
+      "required": true,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "bind": [
+        {
+          "node": "51",
+          "field": "image"
+        }
+      ]
+    },
+    {
+      "id": "ref2",
+      "type": "image",
+      "label": "Picture 2 — Sword or prop",
+      "required": true,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "bind": [
+        {
+          "node": "49",
+          "field": "image"
+        }
+      ],
+      "help": "Match the selected scene's subject definitions when a preset assigns a different image to this slot."
+    },
+    {
+      "id": "ref3",
+      "type": "image",
+      "label": "Picture 3 — Location",
+      "required": true,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "bind": [
+        {
+          "node": "50",
+          "field": "image"
+        }
+      ],
+      "help": "Match the selected scene's subject definitions when a preset assigns a different image to this slot."
+    },
+    {
+      "id": "ref4",
+      "type": "image",
+      "label": "Picture 4 — Extra reference",
+      "required": false,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "help": "Upload this image if the prompt uses <Picture 4>. Fill extra references in order.",
+      "bind": [
+        {
+          "node": "43",
+          "field": "image"
+        }
+      ]
+    },
+    {
+      "id": "ref5",
+      "type": "image",
+      "label": "Picture 5 — Extra reference",
+      "required": false,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "bind": [
+        {
+          "node": "19",
+          "field": "image"
+        }
+      ]
+    },
+    {
+      "id": "ref6",
+      "type": "image",
+      "label": "Picture 6 — Extra reference",
+      "required": false,
+      "omit_when": {
+        "input": "scene",
+        "value": "text-only"
+      },
+      "bind": [
+        {
+          "node": "23",
+          "field": "image"
+        }
+      ]
+    },
+    {
+      "id": "aspect",
+      "type": "select",
+      "label": "Format",
+      "default": "16:9 (Widescreen)",
+      "options": [
+        {
+          "value": "16:9 (Widescreen)",
+          "label": "16:9"
+        },
+        {
+          "value": "9:16 (Portrait Widescreen)",
+          "label": "9:16"
+        },
+        {
+          "value": "1:1 (Square)",
+          "label": "1:1"
+        },
+        {
+          "value": "4:3 (Standard)",
+          "label": "4:3"
+        }
+      ],
+      "bind": [
+        {
+          "node": "252",
+          "field": "aspect_ratio"
+        }
+      ]
+    },
+    {
+      "id": "duration",
+      "type": "slider",
+      "label": "Duration (s)",
+      "min": 2,
+      "max": 10,
+      "step": 0.1,
+      "default": 5,
+      "help": "H3 rounds up to the next supported frame count.",
+      "bind": [
+        {
+          "node": "259",
+          "field": "value"
+        }
+      ]
+    },
+    {
+      "id": "megapixels",
+      "type": "slider",
+      "label": "Resolution (MP)",
+      "min": 0.4,
+      "max": 1.5,
+      "step": 0.1,
+      "default": 1.5,
+      "bind": [
+        {
+          "node": "252",
+          "field": "megapixels"
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "type": "select",
+      "label": "Scene preset",
+      "default": "custom",
+      "help": "Elf presets set the full prompt and duration. Select Custom Ref2VA to enter your own prompt.",
+      "options": [
+        {
+          "value": "custom",
+          "label": "Custom Ref2VA"
+        },
+        {
+          "value": "text-only",
+          "label": "Text-only",
+          "sets": [
+            {
+              "node": "265",
+              "field": "task_type",
+              "value": "T2VA"
+            }
+          ]
+        },
+        {
+          "value": "elf-1",
+          "label": "[Fire] F4 · Summon flame sword on stone bridge",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman (face close-up on the left; front, side and back full-body views on the right); take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail held by a small silver crown clasp, a few loose silver strands framing her face, pale grey eyes, an ornate silver forehead circlet with a small violet gem, and a calm, proud expression. She wears ornate engraved silver plate armour with violet inlays and violet gemstones: large curved pauldrons, a sculpted breastplate with open cut-outs at the chest and waist, articulated gauntlets with clawed fingertips, engraved thigh and greave plates over black fabric, armoured high-heeled sabatons, and a long charcoal-grey cloak with a deep violet lining and silver embroidery along its hem. She carries herself like an elven noblewoman: elegant, unhurried and supremely confident.\n<Subject 2> is the sword from <Picture 2>: a long straight silver blade with an engraved fuller, an ornate silver crossguard with curved thorn-like spikes and a violet gemstone at its centre, a long engraved silver hilt and a violet gem pommel. Keep its exact shape and silver-and-violet detailing.\n<Subject 3> is the castle and stone bridge from <Picture 3>: a grey gothic castle with a tall arched wooden gate, a stone bridge with low parapets and small pyramid-topped posts leading straight to the gate over a misty stream, rolling green moorland around it, and a dusky violet-grey cloudy sky. Keep its stone, architecture, mist and sky; the camera viewpoint is set by the shots below.\n<Picture 2> is also a weak_reference for the look of the fire: take only the rose-pink flame style from it, not its black background.\n\nsummary:\n[reference generation] An 8-second 16:9 cinematic live-action fantasy shot: <Subject 1>, the elf knight, stands with noble ease in the middle of the stone bridge of <Subject 3>, the castle gate behind her at dusk. With one slow, graceful arc of her right arm and gently rippling fingers she pulls writhing ribbons of rose-pink fire up out of the bridge stones. Her sword, <Subject 2>, rises slowly and steadily out of the bridge pommel first, its point toward the stones; the moment its blade appears it ignites in rose-pink liquid flame, and the whole blade keeps burning once it is fully revealed, still hanging pommel up and point down. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - elf face and pointed ears, silver-white high ponytail and crown clasp, forehead circlet with violet gem, engraved silver-and-violet armour, clawed gauntlets, charcoal cloak with violet lining; take only the person from the sheet, not its layout, grey background or multiple views.\n<Subject 2> (appears in [Shot 2]): fully_preserved - long silver blade, thorned silver crossguard with violet gem, long engraved hilt and violet gem pommel exactly as in <Picture 2>; the sword keeps the same orientation from its first frame to the last, pommel at the top and point at the bottom, and the steel stays crisp and sharp.\n<Subject 3> (appears in [Shot 1], [Shot 2]): fully_preserved - grey gothic castle and arched gate, stone bridge with parapets and pyramid-topped posts, misty stream, moorland and dusky violet-grey sky stay consistent.\n\ndetailed_description:\nEvery frame shows exactly one character, <Subject 1>, and exactly one sword, <Subject 2>. The whole clip plays in real time at a slow, graceful pace and contains exactly one cut, at 00:03.000. Global look: cold dusk light, violet-grey clouds, low mist drifting along the stream below the bridge; the only warm light in the scene comes from the rose-pink fire, which casts a soft pink glow on her armour, her face and the bridge stones. Realistic cinematic image, clean and sharp, fine metal engraving and natural skin texture.\nHer body language is that of an elegant elven noblewoman throughout: she stands three-quarters to the camera with her weight resting on one leg and her hip gently shifted, the other knee softly bent, shoulders relaxed, chin slightly lifted; a slow natural sway runs through her body as she breathes, her weight drifting softly from one hip to the other and the cloak swaying with her.\nThe fire magic looks like a living fire elemental: ribbons of rose-pink fire, some thick and some thin, writhing in slow sine-wave curves, each ribbon rose-red on its outer layer with a bright white-hot core, wrapped in a transparent heat haze that ripples and bends the stones and sky behind it.\n[Shot 1] 00:00.000 to 00:03.000, wide shot, low camera placed on the bridge itself, looking along the bridge toward the castle: <Subject 1> stands in the centre of the stone bridge between the two parapets, the tall arched castle gate behind her, her left hand resting on her hip, her charcoal cloak stirring in the wind, her body swaying gently with each breath. Her right arm sweeps outward and up in one slow, graceful arc until her hand hovers at waist height, palm down, fingers gently spread like claws. Her fingers then slowly rise and fall, about one gentle wave per second, and with each wave ribbons of rose-pink fire, thick and thin, curl up out of the cracks between the bridge stones and writhe upward toward her fingertips in slow wave-like curves, rose-red outside with white-hot cores, heat haze shimmering around them. The camera pushes in slowly along the bridge.\n[Shot 2] 00:03.000 to 00:08.000, one continuous shot with no cut: it begins as a low medium shot of her right hand and the stones beside her right leg, then the camera slowly pulls back and rises until her whole figure and the castle gate are in frame. Her fingers keep slowly rising and falling and the rose-pink fire ribbons spiral together into a twisting column beside her right leg. The bridge stones split along a glowing rose-pink seam and the violet gem pommel of <Subject 2> rises slowly and steadily out of it, followed by the long engraved hilt and the thorned silver crossguard, the sword hanging vertically with the pommel at the top and the point toward the stones; the steel stays crisp and sharply in focus as the fire ribbons coil around it without hiding it. As the first part of the silver blade clears the stones it ignites in rose-pink flame like burning liquid, layered flame tongues with thin semi-transparent edges and a white-hot core along the edge. The sword keeps rising, still pommel up and point down, until the whole burning blade has left the stones and hangs in the air beside her right leg, its point a hand's width above the bridge, heat haze bending the castle gate behind it, the flames lighting her face and armour in soft pink. She lowers her right hand to rest just above the violet gem pommel, shifts her weight onto her left hip with her left hand still on it, tilts her head slightly and gives the camera a calm, proud look. The last fire ribbons sink back into the stones and the mist swirls away from the blade.\n\noverall_soundscape:\nCold wind over the moor, the stream rushing under the bridge, a faint rustle of the cloak and the soft clink of armour plates as she sways; in [Shot 1] a low rising roar and soft crackle as the fire ribbons curl up from the stones; in [Shot 2] a deep grinding rumble of stone splitting, a soft whoosh as the blade ignites, then the steady low roar and flutter of the rose-pink flames. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "value": "elf-2",
+          "label": "[Fire] F6 · Close-up blade, fire vortex rising to the sky",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman (face close-up on the left; front, side and back full-body views on the right); take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail held by a small silver crown clasp, a few loose silver strands framing her face, pale grey eyes, an ornate silver forehead circlet with a small violet gem, and a calm, proud expression. She wears ornate engraved silver plate armour with violet inlays and violet gemstones: large curved pauldrons, a sculpted breastplate with open cut-outs at the chest and waist, articulated gauntlets with clawed fingertips, engraved thigh and greave plates over black fabric, armoured high-heeled sabatons, and a long charcoal-grey cloak with a deep violet lining and silver embroidery along its hem. She carries herself like an elven noblewoman: elegant, unhurried and supremely confident. Her long silver-white ponytail and the loose strands around her face are light and silky and react to every gust of wind and every rush of hot air.\n<Subject 2> is the sword from <Picture 2>: a very long straight silver blade with an engraved fuller, about twice as long as the hilt, an ornate silver crossguard with curved thorn-like spikes and a violet gemstone at its centre, a long engraved silver hilt and a violet gem pommel. Keep its exact shape, its long blade and its silver-and-violet detailing. Its blade burns with rose-pink flame like burning liquid, layered flame tongues with thin semi-transparent edges and a white-hot core along the edge.\n<Subject 3> is the castle and stone bridge from <Picture 3>: a grey gothic castle with a tall arched wooden gate, a stone bridge with low parapets and small pyramid-topped posts over a misty stream, rolling green moorland around it, and a dusky violet-grey cloudy sky. Keep its stone, architecture, mist and sky; the camera viewpoint is set by the shots below.\n<Picture 2> is also a weak_reference for the look of the fire: take only the rose-pink flame style from it, not its black background.\n\nsummary:\n[reference generation] A 9.4-second 16:9 cinematic live-action fantasy sequence in three shots: in an extreme close-up, <Subject 1>, the elf knight, holds her long burning sword <Subject 2> level across her face, the blade hiding her mouth and its rose-pink fire reflected in her eyes, and slowly slides it sideways past her face while the hot air from the blade blows her silver hair from right to left; cut to a frontal shot as she snaps the sword straight up toward the sky, the rose-pink flames burst around her and from the blade into a roaring tornado of fire, and the rising heat whips her ponytail and hair upward; cut to an extreme high-angle wide shot of the castle bridge of <Subject 3>, where a towering rose-pink and crimson column of fire twists straight up into the clouds from her blade. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - elf face and pointed ears, pale grey eyes, silver-white high ponytail and crown clasp, forehead circlet with violet gem, engraved silver-and-violet armour, clawed gauntlets, charcoal cloak with violet lining; take only the person from the sheet, not its layout, grey background or multiple views.\n<Subject 2> (appears in [Shot 1], [Shot 2], [Shot 3]): fully_preserved - very long silver blade burning with rose-pink flame, thorned silver crossguard with violet gem, long engraved hilt and violet gem pommel exactly as in <Picture 2>; she always holds it by the hilt in her right hand, and its orientation in each shot follows the shot description.\n<Subject 3> (appears in [Shot 2], [Shot 3]): fully_preserved - grey gothic castle and arched gate, stone bridge with parapets, misty stream, moorland and dusky violet-grey sky stay consistent with the previous scene.\n\ndetailed_description:\nEvery frame shows exactly one character, <Subject 1>, and exactly one sword, <Subject 2>, always held by its hilt in her right hand. The clip contains exactly two cuts, at 00:03.500 and at 00:06.500. Global look: cold dusk light and violet-grey clouds; the only warm light comes from the rose-pink fire, which glows on her face, her armour and the stones. Realistic cinematic image, clean and sharp, natural skin texture, fine metal engraving, individual strands of silver hair catching the pink light.\nThe fire always looks like living liquid flame: rose-pink and crimson flame tongues, layered, with thin semi-transparent edges and bright white-hot cores, wrapped in a transparent heat haze that ripples and bends everything behind it.\n[Shot 1] 00:00.000 to 00:03.500, extreme close-up of her face, frontal, very shallow depth of field: she holds <Subject 2> level and horizontal in front of her face, the hilt in her right hand at the left edge of the frame and the long burning blade stretching across to the right, the blade just in front of her lips so it hides her mouth; only her eyes, brows, forehead circlet and the silver strands of hair are visible above it. Rose-pink flames lick slowly along the blade and light her skin from below. In her pale grey eyes the burning blade and its rose-pink flames are reflected as tiny bright curved highlights. Her gaze is calm and cold, fixed on the camera. Her right hand slowly draws the sword sideways to the left, so half the length of the long burning blade slides slowly and smoothly across the front of her face, steel crisp and in focus, heat haze shimmering over her cheeks. The hot air streaming off the moving blade blows from right to left across her face: the loose silver strands around her face and the tail of her ponytail drift and flutter from right to left, individual hairs lifting and swaying in the warm current.\n[Shot 2] 00:03.500 to 00:06.500, frontal medium-wide shot on the stone bridge, low camera, the castle gate behind her: with one fast, sharp flick she snaps <Subject 2> straight up, her right arm raised high above her head, the hilt in her fist and the long burning blade pointing vertically at the sky, her left hand on her hip. The flick whips her high ponytail up and back. The rose-pink flames burst out around her whole body and from the length of the blade and surge upward, twisting together into a roaring tornado-like column of fire, its flame tongues winding upward around a white-hot core, rose-pink outside and crimson in the folds, heat haze rippling around it and bending the castle behind. The rising hot updraft lifts everything around her: her long silver ponytail streams upward and swirls around her shoulders, the loose strands around her face fly up and back, and her charcoal cloak billows high behind her. The fire lights her upturned face, her flying hair and her silver armour in hot pink.\n[Shot 3] 00:06.500 to 00:09.417, extreme wide high-angle shot from far above and to one side, looking down at the castle, the stone bridge, the misty stream and the dark moorland: <Subject 1> is a small figure in the middle of the bridge with her sword raised straight up, and from her blade a colossal twisting column of rose-pink and crimson fire roars vertically into the sky, perfectly straight, far taller than the castle towers, its flame tongues winding upward around a blinding white-hot core and tearing into the violet-grey clouds above, which glow pink from beneath. Heat haze ripples around the column, the mist on the stream swirls outward, and pink light washes over the castle walls and the wet bridge stones.\n\noverall_soundscape:\nIn [Shot 1] a close soft crackle and low breathing of the rose-pink flames along the blade, a faint ring of steel as it slides and the soft rustle of hair in the warm current; in [Shot 2] a sharp whoosh of the flick, then a rising roar as the fire bursts around her and twists into a tornado, the cloak snapping in the updraft; in [Shot 3] a deep, continuous thundering roar of the fire column, wind howling across the moor and the castle walls. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 9.4
+            }
+          ]
+        },
+        {
+          "value": "elf-3",
+          "label": "[Fire] F8 · Flame pillar strike, raging firestorm (+ Picture 4)",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, clawed gauntlets and a long charcoal-grey cloak with a deep violet lining.\n<Subject 2> is the sword from <Picture 2>: a very long straight silver blade about twice as long as the hilt, an ornate silver crossguard with curved thorn-like spikes and a violet gemstone, a long engraved silver hilt and a violet gem pommel. Its blade burns with rose-pink flame.\n<Subject 3> is the castle and stone bridge from <Picture 3>: a grey gothic castle with a tall arched gate, a stone bridge with low parapets over a misty stream, and wide rolling green moorland stretching away from the bridge under a dusky violet-grey cloudy sky. The moorland is dotted with grey boulders, dark gorse bushes and a few small wind-bent trees.\n<Picture 2> is also a weak_reference for the colour of the fire: take only the rose-pink flame colour from it, not its black background.\n<Picture 4> is the exact first frame of [Shot 1]: the extreme high-angle wide view of the castle on the left, the stone bridge, and <Subject 1> as a small figure standing at the end of the bridge where it meets the moor, her sword raised straight up and a colossal straight column of rose-pink fire rising from it into the pink-lit clouds, the open moorland and a winding path stretching away to the right.\n\nsummary:\n[keyframe completion + reference generation] A 9.4-second 16:9 cinematic live-action fantasy disaster sequence in two shots: from an extreme high-angle wide view of the castle bridge of <Subject 3>, <Subject 1>, the elf knight, brings her burning sword <Subject 2> straight down and the colossal rose-pink column of fire crashes onto the moorland in front of her; it erupts like a volcano, a transparent shockwave bursts out to both sides, and a gigantic churning firestorm of billowing rose-pink fireballs boils up and rolls outward across the moor in a widening fan, its front a towering curling crest, the flames rising higher than the castle towers; cut to a low camera on the moor facing back toward the castle, as the colossal rolling wall of rose-pink fire, many times taller than the castle, thunders toward the lens, hurling earth, boulders, bushes and trees into the air and devouring them, while the camera retreats and the firestorm keeps gaining on it. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - silver-white ponytail, silver-and-violet armour and charcoal cloak; she is a small figure seen from far away in both shots.\n<Subject 2> (appears in [Shot 1], [Shot 2]): fully_preserved - very long silver blade burning with rose-pink flame, held by the hilt in her right hand.\n<Subject 3> (appears in [Shot 1], [Shot 2]): fully_preserved - gothic castle, stone bridge, misty stream, moorland with boulders, bushes and small trees, dusky violet-grey sky.\n<Picture 4>: fully_preserved - the first frame of [Shot 1].\n\ndetailed_description:\nEvery frame shows exactly one character, <Subject 1>, and exactly one sword, <Subject 2>. The clip contains exactly one cut, at 00:04.600. Global look: dusk, violet-grey storm clouds lit hot pink from below; the rose-pink fire is the main light source and washes the castle, the moor and the clouds in hot pink. Realistic cinematic image, epic disaster-film scale, violent and overwhelming, clean and sharp.\nAll fire in this clip is the same rose-pink fire, never orange, never yellow. The fire is a churning, boiling mass of huge billowing fireballs that roll over and over themselves and keep erupting upward, like a pyroclastic cloud or an erupting volcano made of rose-pink fire: dense bright cores of white-hot pink, deep crimson in every fold and hollow, ragged flame tongues tearing off the tops, only the thin outermost tips translucent. Above the flames thick charcoal and deep-violet smoke churns and billows upward, lit pink from inside. Glowing embers and burning debris are ripped off the flames and whirl upward. A strong transparent heat haze ripples and bends everything around the fire.\n[Shot 1] 00:00.000 to 00:04.600, the video opens exactly on <Picture 4>, the extreme wide high-angle shot from far above and to one side: <Subject 1> is a small figure at the end of the stone bridge where it meets the moor, sword raised straight up, and the colossal straight column of rose-pink fire rises from her blade into the clouds. The camera holds this view. At 00:00.600 she brings the sword straight down in front of her, toward the open moor on the right, and the whole column of fire falls forward with the blade like a gigantic burning sword, sweeping down from the sky and slamming onto the moorland in a long straight line that starts at her feet and runs out across the grass toward the right foreground. At 00:01.200 the line of fire hits the ground and erupts like a volcano: a blinding white-hot flash, the ground cracking open along its whole length, enormous fireballs of rose-pink fire blasting straight up into the sky, and a transparent shockwave of compressed air bursting out to both sides, its edge made of torn grass, dust and flying earth, everything behind it bending and rippling as if seen through glass; the whole image shakes. Then the firestorm rolls outward from the point where she stands in a widening fan, narrow at her feet and wider every second: its front edge is a towering crest of fire that curls forward and crashes down again and again, and behind the crest the whole moor boils with churning, billowing fireballs that keep surging upward and rolling over themselves. The fire grows taller every second: by 00:02.500 the flames are as tall as the castle walls, and by 00:04.000 the boiling fire columns rise higher than the tallest castle tower, with dark violet smoke billowing above them into the pink clouds, while the firestorm races out over the grassland toward the far hills and the castle walls glow pink.\n[Shot 2] 00:04.600 to 00:09.400, low ground-level camera set in the grass far out on the moor, facing back toward the castle and the bridge, the tiny pink glow of <Subject 1>'s blade visible far away at the castle gate: from the first frame a colossal rolling wall of rose-pink fire already rises behind the moor, its top higher than the castle towers, and it thunders straight toward the lens. The wall is a churning avalanche of billowing fireballs that roll forward and over themselves, its crest curling over like a gigantic breaking wave, thick dark smoke boiling from its top. Just ahead of the wall the ground is ripped apart: clumps of earth and grass, stones and broken boulders, whole gorse bushes and a small tree are blasted up into the air, tumbling and spinning toward the camera, then the fire catches them and they are swallowed and vanish inside the churning flames. Burning debris and glowing embers stream past the lens. The camera pulls back steadily and rises slightly the whole time, shaking with every blast, retreating across the grass, but the firestorm advances much faster, growing taller and closer with every second, heat haze warping the frame, until at 00:08.600 the rolling wall of fire towers over the camera and fills the whole frame from edge to edge.\n\noverall_soundscape:\nIn [Shot 1] a deep rushing roar as the column of fire falls, a colossal volcanic explosion on impact, the hollow thump of the shockwave, then the rising, churning roar of the firestorm spreading across the moor; in [Shot 2] the thundering, ever-closer roar of the firestorm, deep rumbling explosions, cracking earth, snapping branches, rocks clattering, wind howling past the camera, the roar swelling until it is deafening. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 9.4
+            }
+          ]
+        },
+        {
+          "value": "elf-4",
+          "label": "[Lightning] D3 · Plant sword, arcs climbing the legs",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, armoured boots and greaves, clawed gauntlets and a long charcoal-grey cloak with a deep violet lining.\n<Subject 2> is the sword from <Picture 2>: a very long straight silver blade about twice as long as the hilt, an ornate silver crossguard with curved thorn-like spikes and a violet gemstone, a long engraved silver hilt and a violet gem pommel. Its blade burns with a low rose-pink flame.\n<Subject 3> is the castle and stone bridge from <Picture 3>: a grey gothic castle with a tall arched gate and a stone bridge with low parapets leading to the gate. In this clip the moorland in front of the bridge is still burning after the firestorm, under a black storm sky.\n\nsummary:\n[reference generation] A 6-second 16:9 cinematic live-action fantasy sequence in two shots: <Subject 1>, the elf knight, stands at the foot of the stone bridge with the tall gate of the castle of <Subject 3> behind her, the moor around her burning; she slams her sword <Subject 2> point-first into the ground with one hand and drops into a deep coiled crouch, like a sprinter loading a huge jump; cut to a slow-motion extreme close-up side view of her legs as her knee slowly sinks, with a very shallow depth of field, as the first thin violet-white electric arcs leap up from the cracked earth onto her boot and climb her calf, each arc flashing into life and dying out, while tiny grains of soil float upward. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - face, silver-white ponytail, circlet with violet gem, silver-and-violet armour, armoured boots and greaves, charcoal cloak with violet lining.\n<Subject 2> (appears in [Shot 1], [Shot 2]): fully_preserved - very long silver blade with a low rose-pink flame, thorned crossguard, violet gem pommel; after 00:00.700 it stays stuck in the ground, pommel up, point down.\n<Subject 3> (appears in [Shot 1], [Shot 2]): partially_preserved - the stone bridge and the tall arched castle gate behind her, the burning moor at her sides, a black storm sky.\n\ndetailed_description:\nThe clip contains exactly one cut, at 00:02.400. There is exactly one character, <Subject 1>, and exactly one sword, <Subject 2>. Global look: night falling into a storm, black and deep-violet clouds; the light comes from the rose-pink fires burning on the moor and, in [Shot 2], from the violet-white electricity. Realistic cinematic image, clean and sharp where in focus.\nThe camera stands out on the moor and looks toward the castle: in every shot the stone bridge and the tall arched gate of the castle are behind <Subject 1>.\nThe fires on the moor are always alive: rose-pink flames flicker, lick upward and lean to the left in a steady wind, glowing embers drift up and to the left, dark smoke rolls slowly to the left of the frame.\nAll electricity in this clip is violet-white: thin jagged arcs with a blinding white core and violet edges, branching and twitching, never a smooth line. Every arc has a short life: it flashes into existence, writhes and crackles for a moment, flickers, and dies out, and then another arc is born somewhere else.\n[Shot 1] 00:00.000 to 00:02.400, frontal medium-wide shot at eye level, the camera on the moor facing the castle: <Subject 1> stands at the foot of the stone bridge facing the camera; directly behind her the bridge runs back to the tall arched gate of the grey gothic castle, which fills the centre of the background; patches of the moor on both sides of the frame and in the foreground burn with rose-pink fire; her ponytail and cloak blow to the left of the frame. She holds <Subject 2> in her right hand only, pommel up and point down, her left hand free. At 00:00.400 she raises it a little and at 00:00.700 slams the blade point-first down into the ground in front of her with one hard stroke of her right arm; the earth cracks around the blade and a burst of dust and pink embers jumps up. The sword stays stuck in the ground, pommel up, point down. Only after the blade is planted, at 00:01.000, she lets go of the hilt and drops into a deep coiled crouch, like a sprinter loading a huge jump: her weight sinks down and forward, her right knee bends lower than her left and slowly sinks toward the ground, her left foot planted flat in front, her left arm swung back behind her for balance, her right hand open beside the planted sword, her chin raised as she looks up at the sky, her cloak spreading on the ground behind her. Her right knee stays a hand's width above the ground, her whole body tense like a compressed spring.\n[Shot 2] At 00:02.400, the camera cuts on the same movement to an extreme close-up side view at ground level, in slow motion: the camera sits low beside her legs, seeing her armoured boots and greaves from the side, her right knee slowly sinking, still clearly above the cracked earth, the planted blade of <Subject 2> standing soft and out of focus beside her. Very shallow depth of field: the focus is on her right boot, ankle and calf; the earth in the foreground is a soft blur, and behind her the burning moor and the grey stone of the castle gate are melted into large round rose-pink bokeh circles and soft grey shapes. At 00:02.800 the first thin arc of violet-white electricity leaps up out of a crack in the earth and touches the side of her boot, writhing and crackling, then flickers and dies. At 00:03.300 a second arc is born from another crack, climbs over the toe of her boot to her ankle, twitches, and fades out. From 00:03.800 more thin arcs flash into life one after another, each climbing a little higher up her greave toward her calf, branching, snapping and dying out while new ones appear, their light flickering across the engraved silver of her armour. Tiny grains of soil, small pebbles and dust lift off the ground around her boot and float slowly upward in the slow motion, lit violet-white by each flash. At the end of the shot her knee hangs a hand's width above the ground, her calf tensed, ready to spring, and the arcs keep crackling around her boot and calf.\n\noverall_soundscape:\nIn [Shot 1] wind, the crackle of the burning moor, a heavy metallic crunch as the blade is slammed into the earth, the creak and clink of armour as she crouches; in [Shot 2] a low slowed-down rumble, deep and stretched, with sharp electric snaps and crackles each time an arc flashes, and the soft patter of grains of soil. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "value": "elf-5",
+          "label": "[Lightning] D4 · Charge lightning, launch skyward (+ Picture 4)",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, armoured boots and greaves, clawed gauntlets and a long charcoal-grey cloak with a deep violet lining.\n<Subject 2> is the sword from <Picture 2>: a very long straight silver blade about twice as long as the hilt, an ornate silver crossguard with curved thorn-like spikes and a violet gemstone, a long engraved silver hilt and a violet gem pommel. Its blade burns with a low rose-pink flame.\n<Subject 3> is the castle and stone bridge from <Picture 3>: a grey gothic castle with a tall arched gate and a stone bridge with low parapets leading to the gate. The moorland in front of the bridge is burning in patches, under a black storm sky.\n<Picture 4> is the exact first frame of [Shot 1]: <Subject 1> in a deep coiled crouch at the foot of the stone bridge, facing the camera, the castle gate behind her, the sword planted in the ground beside her, pommel up, point down.\n\nsummary:\n[keyframe completion + reference generation] An 8-second 16:9 cinematic live-action fantasy sequence in two shots: <Subject 1>, the elf knight, crouches coiled at the foot of the bridge of <Subject 3> while violet-white electricity crackles violently around her body and legs and her feet glow, charging a jump; in an instant she shoots straight up out of the frame as a blurred streak of light, a split second later the ground where she stood explodes with a thunderous boom, and the locked camera holds on the aftermath beside the planted sword <Subject 2>; cut to a low frontal angle looking up into the storm sky as she rockets upward, slows down and stops, floating high in the air, while black storm clouds surge together above her, lightning strikes down around her again and again, and her eyes light up violet-white. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - face, silver-white ponytail, circlet with violet gem, silver-and-violet armour, armoured boots and greaves, charcoal cloak with violet lining.\n<Subject 2> (appears in [Shot 1]): fully_preserved - very long silver blade with a low rose-pink flame, stuck in the ground the whole time, pommel up, point down.\n<Subject 3> (appears in [Shot 1]): partially_preserved - the stone bridge and the tall arched castle gate behind her, the burning moor at the sides, a black storm sky.\n<Picture 4>: fully_preserved - the first frame of [Shot 1].\n\ndetailed_description:\nThe clip contains exactly one cut, at 00:03.200. There is exactly one character, <Subject 1>, and exactly one sword, <Subject 2>. Global look: night storm, black and deep-violet clouds; the light comes from the rose-pink fires on the moor and from the violet-white electricity and lightning. Realistic cinematic image, clean and sharp.\nAll electricity and lightning in this clip are violet-white: jagged branching arcs with a blinding white core and violet edges, never a smooth line. Every arc and every bolt has a short life: it flashes into existence, writhes and crackles, flickers, and dies out, and new ones keep being born.\nThe fires on the moor are always alive: rose-pink flames flicker, lick upward and lean to the left in the wind, embers drift up and to the left, smoke rolls to the left.\n[Shot 1] 00:00.000 to 00:03.200, the video opens exactly on <Picture 4>: the same frontal medium-wide shot at eye level, the camera on the moor facing the castle, the stone bridge and the tall arched gate behind her. The camera is locked and does not move for the whole shot. <Subject 1> holds her deep coiled crouch without moving, right knee low above the ground, left foot planted, left arm back, chin raised toward the sky, the sword planted beside her. From the first frame violet-white electricity crackles violently all around her legs and body: dozens of thin arcs leap up from the cracked ground, wrap her boots and greaves, crawl up her thighs, armour and cloak, snapping and twitching faster and faster, and the soles of her boots glow brighter and brighter white-violet, lighting the ground beneath her; small stones and grains of soil around her feet tremble and lift off the ground; her ponytail and cloak lift upward in the charged air. At 00:01.500, in a single instant, she is gone: a blurred streak of violet-white light shoots straight up out of the top of the frame, too fast to see her body. At 00:01.700 the ground where her feet were explodes with a thunderous boom: a crater bursts open, clumps of earth, stones and dust are blasted up and outward, a transparent shockwave of compressed air ripples out across the moor, the flames around flatten and then flare up again, the planted sword shudders but stays in the ground, pommel up, point down. The camera stays locked on the empty spot while earth and pebbles rain back down, dust rolls outward, the last small arcs of electricity crackle and die in the smoking crater, and the flames lean back into the wind.\n[Shot 2] At 00:03.200, the camera cuts to a low frontal angle looking up into the storm sky, the camera far below her: the whole frame is filled with heavy black-and-violet storm clouds stretching away in deep perspective toward one point above. <Subject 1> rockets straight up into the frame from the bottom, a small full-body figure, her ponytail and cloak stretched long below her by the speed, a fading violet-white streak trailing beneath her feet. At 00:04.000 she slows down; at 00:04.600 she comes to a complete stop and hangs motionless in the air in the upper middle of the frame, full body visible, arms slightly away from her body; her ponytail and cloak keep floating upward for a moment, then billow and wave in the storm wind blowing up from below. Above her the storm clouds surge in from every side, boiling and piling up into one enormous dark mass directly above her head, its centre sagging down toward her and flickering from inside. Lightning strikes all around her: at 00:05.000 a bolt cracks down from the clouds to her left and vanishes, at 00:05.600 another strikes down far to her right and vanishes, at 00:06.200 two more flash down behind her, each one lighting the whole sky violet-white for an instant before the darkness returns. The camera slowly pushes in toward her. At 00:06.800 both her eyes light up: two bright points of violet-white light burning in her face, the glow flickering, tiny arcs crackling around her circlet; at the end of the shot she hangs in the air with glowing eyes while lightning keeps flashing in the clouds above.\n\noverall_soundscape:\nIn [Shot 1] a rising electric buzz and crackle, louder and faster, a high whine as her feet glow, then a sharp whoosh as she vanishes, followed a split second later by a deep thunderous boom, the crack of exploding earth, stones and soil pattering back down, the roar of the flames; in [Shot 2] the rushing wind of her ascent fading as she stops, howling storm wind, deep rolling thunder, sharp cracks of each lightning strike, a high electric hum as her eyes light up. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "value": "elf-6",
+          "label": "[Lightning] D9 · Lightning arc between both hands",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, clawed silver gauntlets and a long charcoal-grey cloak with a deep violet lining.\n\nsummary:\n[reference generation] A 6-second 16:9 cinematic live-action fantasy close-up in one continuous shot: through a wide-angle lens very close to her hands, <Subject 1>, the elf knight, holds both open clawed hands in front of the camera with her face between them; her right hand is wrapped in blinding white electricity and her left hand in dark deep-violet electricity, like the two halves of yin and yang; both hands turn slowly clockwise around her face like turning a great wheel and slowly spread apart, and the arcs of lightning stretched between them grow, branch and crackle more and more violently, until her hands push toward the lens. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - face, pointed ears, silver-white hair, circlet with violet gem, silver-and-violet armour, clawed silver gauntlets.\n\ndetailed_description:\nOne continuous shot with no cuts. There is exactly one character, <Subject 1>, and she has exactly two hands. Global look: dark night storm behind her, soft black-and-violet clouds out of focus; the only strong light comes from the electricity on her hands. Realistic cinematic image, extreme close-up, sharp.\nThe camera is a wide-angle lens very close to her hands: her two hands are huge in the foreground, fingers spread wide and curled like claws, palms facing the camera; her face is in the middle of the frame between them, sharp and in focus, calm and fierce, her eyes glowing violet-white. The camera stays still.\nHer right hand is wrapped in blinding white electricity: thin white-hot arcs crawl over the silver gauntlet and between the fingers. Her left hand is wrapped in dark electricity: deep violet-black arcs with a dark glow crawl over the gauntlet and between the fingers. Every arc flickers, writhes and dies, and new ones keep being born.\n[Shot 1] 00:00.000, the two hands are close together in front of her face: the right hand at about one o'clock and the left hand at about seven o'clock around her face, a hand's width apart, three thick jagged arcs of lightning connecting them, white at the right hand and deep violet at the left hand, crackling. From 00:00.500 both hands begin to turn slowly clockwise around her face, like turning a great wheel, and at the same time they slowly spread apart: the right hand moves down the right side of the frame toward four o'clock, the left hand moves up the left side toward ten o'clock. Each hand leaves soft curved streaks of light along its path, white behind the right hand and violet behind the left. As the hands move apart, the arcs between them stretch longer and thinner, split into many branches, twitch, snap apart and reconnect again, crackling louder and faster, small side arcs leaping off and dying in the air in front of her face; the light flickers across her face and her glowing eyes. At 00:04.000 the hands are wide apart on both sides of her face, a web of flickering arcs stretched across the frame between them. At 00:04.800 she pushes both hands forward toward the lens, the hands growing huge and covering the sides of the frame, the edges of the image bending slightly, the arcs between them flaring brighter until they cross the whole frame in front of her face. At the end of the shot her hands are still pushing toward the lens and the electricity is still crackling.\n\noverall_soundscape:\nA low electric hum, the sharp snapping and crackling of arcs between her hands growing louder and faster as they spread apart, a deep resonant thrum as her hands turn, rising to a loud crackling burst as she pushes her hands toward the camera; distant thunder and wind. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "value": "elf-7",
+          "label": "[Lightning] D6 · Bolt linked to clouds, orbiting camera",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, armoured boots and greaves, clawed gauntlets and a long charcoal-grey cloak with a deep violet lining. Her hands are empty.\n<Subject 2> is a colossal lightning beast built only from lightning: dozens of thick jagged bolts of violet-white lightning, each one zig-zagging with hard sharp angles like real lightning, joined together into the shape of a very long snake-like body with a head at the front. The dark sky shows through the gaps between the bolts. Its head is a mass of jagged bolts forming a huge gaping jaw full of sharp broken lightning fangs, and two blinding white-violet eyes. Its shape is never still: the bolts that make it flash, die out and are redrawn along new zig-zag paths every moment, so its outline flickers and crackles as it moves.\n<Picture 2> is the reference for the sky and the light: heavy black-and-violet storm clouds all around, lit violet-white from inside by lightning, and <Subject 1> as a small full-body figure hanging in the middle of the sky. Take only the clouds, the colours, the lightning light and the scale of the figure in the sky; her pose in this clip is different.\n\nsummary:\n[reference generation] A 10-second 16:9 cinematic live-action fantasy sequence in one continuous shot: <Subject 1>, the elf knight, hangs in mid-air in a black storm sky, her right arm raised straight up, her glowing hand holding a living bolt of violet-white lightning that runs up into the centre of the huge mass of storm clouds above her like a kite string; the clouds flare and <Subject 2>, a colossal snake-like beast built only from jagged zig-zag lightning bolts, crackles out of their centre with a gaping jaw of lightning fangs, and circles around her; the camera travels all the way around her, showing her right side, her back, her left side and her front again, while lightning flashes between the beast, the clouds and her body; back at the front the camera pushes in to a medium close-up and she sweeps her arm down and points straight at the camera, her hand blazing and trailing violet arcs. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - face, silver-white ponytail, circlet with violet gem, silver-and-violet armour, armoured boots and greaves, charcoal cloak with violet lining; her hands are empty.\n<Subject 2> (appears in [Shot 1]): the lightning beast exists only in the text: a shape drawn by jagged violet-white bolts.\n<Picture 2>: attribute_transfer - storm clouds, violet-white lightning light and the scale of her figure in the sky; her pose follows the text.\n\ndetailed_description:\nOne continuous shot with no cuts. There is exactly one character, <Subject 1>, and exactly one lightning beast, <Subject 2>. Global look: night storm high above the ground, heavy black and deep-violet clouds on every side, lit violet-white from inside by lightning. Realistic cinematic image, epic scale, clean and sharp.\nAll electricity in this clip is violet-white: jagged branching bolts with a blinding white core and violet edges, bent at hard sharp angles like real lightning. Small arcs have a short life: they flash into existence, writhe and crackle, flicker, and die out, and new ones keep being born.\nHer pose for the whole clip until 00:08.400: she hangs in the air, knees slightly bent, her left knee raised higher and her right leg hanging lower and straighter; her left arm hangs relaxed along her side with the hand open; her right arm is raised straight up above her head from the very first frame, her open right hand glowing white-violet. Her ponytail and cloak billow and wave in the storm wind blowing up from below.\nThe kite-string bolt: from the first frame a single thick bolt of violet-white lightning runs from her glowing right hand straight up into the centre of the cloud mass above her. It stays connected the whole time until 00:08.400, like a taut kite string between her hand and the sky, but it is alive: its jagged path keeps twitching and shifting, its brightness pulses brighter and dimmer, small side branches split off along its length, crackle and die out, and it never breaks.\n[Shot 1] 00:00.000, frontal wide shot at her height, a little below her: <Subject 1> hangs in the middle of the frame in the pose above, the kite-string bolt rising from her raised hand into the clouds; directly above her the storm clouds pile up into one enormous dark mass whose centre sags down toward her and glows from inside. At 00:01.000 the centre of the clouds flares violet-white again and again. At 00:01.800 the head of <Subject 2> bursts down out of the centre of the clouds along the kite-string bolt, a crackling mass of jagged bolts with a gaping jaw of broken lightning fangs and two blinding eyes, and its long body of zig-zag bolts pours out after it, flashing and redrawing itself as it moves, descending toward her and then circling around her at a distance, counter-clockwise seen from above.\nFrom 00:02.800 to 00:06.400 the camera travels in a full circle around her, counter-clockwise seen from above, keeping her in the centre of the frame, and the storm clouds in the background slide sideways behind her as the camera moves: at 00:02.800 the camera sees her from her right side, in profile, her raised arm and the kite-string bolt on the left of the frame; at 00:04.000 the camera is behind her and sees her back, her cloak and ponytail, her raised arm and the bolt rising straight above her toward the glowing clouds; at 00:05.200 the camera sees her from her left side, in profile; at 00:06.400 the camera is back in front of her and sees her face. The head of <Subject 2> moves around her in the same direction as the camera, staying in the frame close behind her, its jaw open, crackling. During the whole circle the electric resonance keeps flashing: thin bolts leap from the beast's body up into the clouds, other bolts crack down from the clouds onto her shoulders and armour, each one writhing for an instant and vanishing, new ones appearing somewhere else, the light flickering across her face and armour.\nAt 00:06.800 the camera pushes in from the front to a medium close-up of her head, shoulders and raised arm, the crackling body of the beast crossing behind her, her eyes glowing violet-white. At 00:08.400 she sweeps her right arm down hard in one fast arc and points straight at the camera with her glowing right hand, her arm extended toward the lens; the kite-string bolt is dragged down with her hand like a whip, tears free from the clouds and breaks into a spray of violet arcs that trail from her blazing hand and fingers. At the end of the shot she holds the point at the camera, her hand blazing white-violet with arcs crackling around it, her eyes glowing, the jagged lightning body of the beast still flashing behind her.\n\noverall_soundscape:\nHowling storm wind and deep rolling thunder throughout; a constant buzzing crackle of the kite-string bolt, rising as the clouds flare; a deep crackling roar and the violent snapping of electricity as the beast bursts out of the clouds and circles her; sharp snaps of each resonance bolt; a whip-crack and a burst of crackling as she sweeps her arm down and points at the camera. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "value": "elf-8",
+          "label": "[Lightning] D8 · Colossal thunderbolt strike from above",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with a high silver-white ponytail, silver plate armour with violet inlays and a long charcoal-grey cloak with a deep violet lining.\n<Picture 2> is the exact first frame of [Shot 1]: <Subject 1> hanging in mid-air in a black-and-violet storm sky, her right arm raised straight up, a bolt of violet-white lightning rising from her glowing hand into the clouds, huge branching bolts spreading across the sky on both sides.\n<Picture 3> is the composition reference for [Shot 2]: an extreme high-angle wide view from far above and to one side, the gothic castle on the left, the stone bridge, the moorland stretching away to the right with a winding path, rocks and small trees, hills on the horizon. Take only the camera angle and the layout of the castle, the bridge and the moor; the pink fire column, the dusk colours and the sky in <Picture 3> are replaced by the night storm and the violet-white lightning described in the text.\n\nsummary:\n[keyframe completion + reference generation] A 9.4-second 16:9 cinematic live-action fantasy sequence in three shots: <Subject 1>, the elf knight, hanging in the storm sky with her arm raised, yanks her arm down hard, and a colossal river of violet-white lightning smashes straight down right in front of the camera and fills the frame with blinding light; out of the white, an extreme high-angle wide view of the castle and the moor as a gigantic unbroken pillar of lightning, as wide as the castle keep, pours down onto the foot of the bridge, throwing out dozens of branching bolts, while transparent shockwaves of compressed air burst outward, bending everything behind them; cut to a low wide angle on the moor: the ground tears open, the world goes dark, and wave after wave of electric shockwave races across the moor straight at the camera until the last one sweeps over the lens. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1], [Shot 2]): fully_preserved - silver-white ponytail, silver-and-violet armour, charcoal cloak; in [Shot 2] she is a tiny figure high in the sky.\n<Picture 2>: fully_preserved - the first frame of [Shot 1].\n<Picture 3>: partially_preserved - camera angle and layout of the castle, the bridge and the moor for [Shot 2] only.\n\ndetailed_description:\nThe clip contains exactly two cuts, at 00:01.800 and 00:04.800. There is exactly one character, <Subject 1>. Global look: night storm, black and deep-violet clouds; the light comes from the violet-white lightning and from small patches of rose-pink fire still burning on the moor. Realistic cinematic image, epic disaster-film scale, clean and sharp.\nAll lightning in this clip is violet-white: jagged branching bolts with a blinding white core and violet edges, bent at hard sharp angles like real lightning, always flickering, twitching and branching.\nEvery shockwave in this clip is transparent: an expanding bubble of compressed air that is invisible except for the way it bends, ripples and warps everything seen through it, like a wall of heat haze or a lens, with only a thin flickering violet-white edge of electricity where it touches the ground.\n[Shot 1] 00:00.000 to 00:01.800, the video opens exactly on <Picture 2>: <Subject 1> hangs in the storm sky in the middle distance, her right arm raised, the bolt rising from her hand into the clouds. At 00:00.300 she yanks her right arm down hard and fast toward the ground, like pulling a rope, her ponytail and cloak whipping with the motion; the bolt on her hand is dragged down with it. Only after her arm comes down, at 00:00.700, a colossal river of violet-white lightning many times thicker than any other bolt pours straight down from the clouds right in front of the camera, very close to the lens, in the foreground between the camera and her: a white-hot core as wide as a tower, wrapped in violet branches. At 00:01.000 its light blooms outward and swallows the frame until almost the whole frame is blinding white with violet edges flickering at the borders; at 00:01.800 the frame is pure white-violet light.\n[Shot 2] At 00:01.800, the camera cuts under the white light to an extreme high-angle wide view from far above and to one side, as in <Picture 3>: the white light fades away to reveal the gothic castle on the left, the stone bridge and the dark moor stretching to the right with small patches of rose-pink fire, under a black storm sky. A gigantic pillar of lightning, as wide as the castle keep, pours down from the clouds onto the moor at the foot of the bridge, exactly where her sword stands planted: a continuous river of white-hot lightning streaming down without a break, made of many thick braided strands twisting around each other, its light never going out, flickering and pulsing brighter and dimmer as it flows; dozens of jagged branching bolts shoot sideways out of the pillar along its whole height, crack out across the sky and down onto the moor, and die out while new ones fly out. At 00:02.200 where the pillar hits the ground a transparent shockwave bursts outward: a widening dome of compressed air, visible only as a moving ripple that bends and warps the castle walls, the moor and the clouds seen through it, its foot a thin crackling line of violet electricity running across the grass; at 00:03.000 a second transparent shockwave follows, and at 00:03.800 a third, each one wider. Glowing violet-white cracks race outward across the ground from the base of the pillar like the roots of a tree.\n[Shot 3] At 00:04.800, the camera cuts to a low wide angle on the ground far out on the moor, the camera close to the grass, looking up toward the castle: the colossal river of lightning pours down from the storm clouds onto the foot of the bridge, as wide as the castle keep, the castle a small dark silhouette beside it, branching bolts flying out of it on all sides. The ground between the pillar and the camera tears open, chunks of earth and rock are thrown up into the air. At 00:05.600 the whole world around goes dark: the sky, the moor and the castle fall into near blackness, and only the electricity still shines. At 00:06.000 a first electric shockwave races out from the pillar across the moor straight toward the camera: a transparent wall of compressed air that warps everything behind it, its foot a wide crawling net of violet-white lightning skating over the ground, flickering, branching and dying behind it as it comes. At 00:06.900 a second wave follows, wider and brighter, closer to the camera; at 00:07.800 a third, much closer, tearing up the grass in front of the lens, the net of lightning spreading across the whole width of the frame. At 00:08.600 the last wave sweeps over the camera: the net of crackling violet-white lightning fills the whole frame from edge to edge, the image warping and shaking, and the shot ends with the frame full of living electricity.\n\noverall_soundscape:\nIn [Shot 1] howling wind, a whip-crack as she yanks her arm down, then a deafening ear-splitting crack as the colossal bolt smashes down in front of the camera, ringing into a high whine in the white light; in [Shot 2] a colossal thunderous detonation, a continuous roaring crackle of the pillar of lightning, the deep hollow thump of each transparent shockwave, the cracking of the earth; in [Shot 3] a deep rumbling roar and crashing earth, then a sudden muffled hush as the world goes dark, followed by the rising buzzing crackle and thunderous booms of each electric wave approaching, the last one roaring over the camera. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 9.4
+            }
+          ]
+        },
+        {
+          "value": "elf-9",
+          "label": "[Ice] B1 · Gather frost mist in open palm",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with long pointed ears, a high silver-white ponytail, a silver forehead circlet with a violet gem, engraved silver plate armour with violet inlays, clawed silver gauntlets and a long charcoal-grey cloak with a deep violet lining.\n<Subject 2> is an ice crystal: a long sharp double-pointed crystal of clear turquoise ice, shaped like a tall narrow rhombus seen from the front, widest in the middle and tapering to two long needle-sharp points, one pointing straight up and one pointing straight down. It is cut with flat gem-like facets and razor-sharp edges, perfectly transparent, glowing turquoise from deep inside.\n\nsummary:\n[reference generation] A 6-second 16:9 cinematic live-action fantasy close-up in one continuous shot: frontal close shot of <Subject 1>, the elf knight, from the chest up, her right hand in the foreground; she raises her right hand, palm up, and freezing air gathers toward it in two mirrored curving streams of white mist full of glittering ice crystals, tiny snowflakes and glinting points of light; frost and thin turquoise ice spread over her palm and fingers, her hair is pulled toward her hand by the cold wind, and at the meeting point above her palm a sharp turquoise ice crystal, <Subject 2>, grows out of a single point of light, one long point straight up and one straight down, slowly turning; the focus shifts to her eyes, where the crystal glints in reflection. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - face, pointed ears, silver-white ponytail, circlet with violet gem, silver-and-violet armour, clawed silver gauntlets, charcoal cloak.\n<Subject 2> (appears in [Shot 1]): the ice crystal exists only in the text; it always stands vertical, one point straight up and one point straight down.\n\ndetailed_description:\nOne continuous shot with no cuts. There is exactly one character, <Subject 1>, and exactly one ice crystal, <Subject 2>. Global look: a dark, cold night, the background soft and out of focus in deep blue-grey; the strongest light is the turquoise glow of the ice and the cold white of the mist. Realistic cinematic image, close-up, clean and sharp where in focus.\nThe freezing air is always in motion: soft white mist that flows and curls smoothly, carrying glittering ice crystals that catch the light, tiny six-pointed snowflakes tumbling slowly, and fine glinting points of light that twinkle on and off. Cold vapour drifts down from it.\n[Shot 1] 00:00.000, frontal close shot at eye level: <Subject 1> faces the camera, seen from the chest up, calm and focused, her ponytail hanging still. Her right hand is low at the bottom of the frame. At 00:00.300 she slowly raises her right hand in front of her chest, close to the camera, palm turned up and fingers slightly curled, so that her hand is large in the foreground and her face is behind it. At 00:00.900 freezing air begins to gather toward her hand in two smooth mirrored streams: one stream of white mist curves in from the left side of the frame and one curves in from the right side, each sweeping in a long graceful arc like the two halves of a heart, glittering ice crystals, tiny snowflakes and glinting points of light flowing along inside them, both streams meeting at one point just above her open palm. The cold wind of the streams pulls her loose strands of hair and her ponytail toward her hand, and her breath turns into small clouds of cold vapour. At 00:01.300 frost begins to spread over her palm: white frost crystals creep across the silver gauntlet, and a thin layer of pale turquoise ice forms over her palm and up her fingers in a delicate cracked pattern. At 00:02.600 at the meeting point a tiny bright turquoise point of light appears; from 00:02.800 to 00:04.000 the ice crystal <Subject 2> grows out of it, its two long needle-sharp points stretching outward at the same time, one straight up and one straight down, its gem-like facets forming with a sharp crystalline glint, until it hangs vertical above her palm, one point straight up and one point straight down, glowing turquoise from inside. The two streams of mist wind down and swirl softly around it. From 00:04.000 the crystal slowly turns around its vertical axis, one point still straight up and one point straight down, each facet flashing as it catches the light and refracting the mist behind it, casting moving turquoise reflections across her face. At 00:04.600 the focus shifts from the crystal to her eyes: her eyes are now sharp, and in each eye a small bright reflection of the turquoise crystal glints, her eyes shimmering with the cold light. At the end of the shot the crystal is still turning slowly above her frosted palm, mist and snowflakes drifting around it.\n\noverall_soundscape:\nA soft cold wind rising as the mist gathers, a high delicate shimmering chime of ice crystals, the faint crackle of frost spreading over metal, a clear ringing crystalline sound as the crystal forms and grows, then a low resonant hum as it turns. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "value": "elf-10",
+          "label": "[Ice] B5 · Turquoise beam, giant ice spikes erupting",
+          "sets": [
+            {
+              "node": "265",
+              "field": "prompt",
+              "value": "subject_definitions:\n<Subject 1> is the elf knight from <Picture 1>. <Picture 1> is a character sheet of one woman; take only the person, not the sheet layout, the grey background or the multiple views. She is a tall elf woman with a high silver-white ponytail, silver plate armour with violet inlays and a long charcoal-grey cloak.\n<Picture 2> is the composition reference for [Shot 1]: an extreme high-angle wide view from far above and to one side, the gothic castle on the left, the stone bridge, and the open moorland stretching away to the right with rocks and small trees, hills on the horizon. Take only the camera angle and the layout of the castle, the bridge and the moor; the pink fire column in <Picture 2> is not used.\n<Picture 3> is the reference for the material and shape of the ice spikes only: a huge cluster of long, sharp, transparent ice columns bursting up from the ground, packed together at the base and fanning outward toward their needle-sharp tips. Take only the shape and the glassy ice material; the sky, the sun and the blue colour of <Picture 3> are not used.\n<Subject 2> is the great ice spike: a colossal cluster of long, sharp ice columns of the shape and material of <Picture 3>, coloured deep dark turquoise and dense at the base, clear turquoise in the middle, and perfectly transparent like glass toward its needle-sharp tips.\n\nsummary:\n[reference generation] A 9.4-second 16:9 cinematic live-action fantasy sequence in two shots: in an extreme high-angle wide view of the castle and the moor, a thin, clean beam of turquoise light shoots from <Subject 1>, the elf knight, hovering high in the sky at the top-left corner of the frame, diagonally down onto the moor, its long trail fading away in broken segments; where it strikes, the ground shakes, a sheet of turquoise ice spreads across the moor, the spot glows brighter, the colossal ice spike <Subject 2> bursts straight up out of the ground, taller than the castle towers, and dozens of smaller ice spikes erupt all around it like thorns; cut to a close view of the great spike, its structure clear, freezing mist pouring off it. No dialogue, no narration.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - silver-white ponytail, silver-and-violet armour, charcoal cloak; she is a tiny figure hovering high in the sky at the top-left corner of the frame, above the castle.\n<Subject 2> (appears in [Shot 1], [Shot 2]): fully_preserved - the turquoise ice spike, dark at the base and transparent at the tips.\n<Picture 2>: partially_preserved - camera angle and layout of the castle, the bridge and the moor for [Shot 1].\n<Picture 3>: attribute_transfer - only the shape and glassy material of the ice spikes.\n\ndetailed_description:\nThe clip contains exactly one cut, at 00:05.800. There is exactly one character, <Subject 1>. Global look: dusk, violet-grey storm clouds, cold light; after the ice appears, the scene is lit by the turquoise glow of the ice. Realistic cinematic image, epic scale, clean and sharp.\nAll ice in this clip is turquoise: deep dark turquoise and dense where it meets the ground, clearer turquoise higher up, and perfectly transparent like glass at the tips, every edge catching a white glint of light, cracks and trapped air bubbles visible inside it.\n[Shot 1] 00:00.000 to 00:05.800, extreme high-angle wide view from far above and to one side, as in <Picture 2>: the gothic castle on the left, the stone bridge, and the open moor stretching to the right, under a dusky violet-grey sky; <Subject 1> is a tiny figure hovering high in the sky at the top-left corner of the frame, above the castle, her cloak and ponytail blowing. At 00:00.300 a thin, clean beam of turquoise light shoots from her hand at the top-left corner diagonally down across the whole frame onto the moor in the lower right, fast and straight, passing high over the castle and the bridge, leaving behind it a long thin glowing trail that stretches all the way from her hand to the point where it hits the ground. At 00:00.900 the beam strikes the ground. From 00:01.000 the trail fades away: it grows thinner and thinner, then breaks apart into many short glowing dashes, which go out one after another, starting from the end near her and moving along the trail toward the point on the ground, until by 00:01.600 the whole trail is gone. At the moment of impact the ground shakes: the whole image trembles, small stones and clumps of earth bounce up. From 00:01.000 a sheet of turquoise ice spreads out across the moor from the point of impact in a widening fan, its front edge a bright line of white frost racing over the grass, the grass and rocks behind it freezing into glassy turquoise ice laced with white cracks, spreading wider and wider across the moor. The point of impact glows brighter and brighter turquoise from under the ice. At 00:02.800 the great ice spike <Subject 2> bursts straight up out of the ground at that point, a cluster of long sharp ice columns shooting upward in one violent burst, earth and broken ice thrown up around its base, until it stands taller than the highest tower of the castle, dark turquoise at the base and glass-clear at its tips. From 00:03.600 dozens of smaller ice spikes erupt around it, one after another, from near to far across the frozen moor, each one bursting up out of the ground with a spray of snow and broken earth, all different sizes, leaning outward at different angles like a field of thorns. At the end of the shot the field of spikes stands glowing turquoise across the moor, snow dust still settling.\n[Shot 2] At 00:05.800, the camera cuts to a close low-angle view at the base of the great ice spike <Subject 2>, looking up along it: dozens of long ice columns packed together at the base and fanning upward toward needle-sharp tips, deep dark turquoise at the bottom, turning clear turquoise and then perfectly transparent like glass toward the tips, cracks and air bubbles frozen inside, every edge catching a white glint. Freezing mist pours off the spike: heavy white cold vapour rolls down along its columns, spills over its base and creeps out across the frozen ground in slow waves, thin wisps curling upward, tiny snowflakes and glittering ice crystals drifting through the mist. The camera slowly rises up along the spike toward its tips. At the end of the shot the mist keeps pouring down the spike.\n\noverall_soundscape:\nIn [Shot 1] a high piercing whistle as the beam shoots down, a deep crunching impact, a low rumbling tremor of the ground, the sharp crackle of ice spreading across the moor, a colossal grinding crack as the great spike bursts up, then a rapid series of cracking bursts as the smaller spikes erupt; in [Shot 2] a deep cold silence filled with the soft hiss of freezing mist, faint creaking and ticking of ice, a low howling wind. No dialogue, no narration.\n\nnon_diegetic_music:\nN/A"
+            },
+            {
+              "node": "259",
+              "field": "value",
+              "value": 9.4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "type": "seed",
+      "label": "Seed",
+      "default": -1,
+      "help": "-1 picks a random seed",
+      "bind": [
+        {
+          "node": "397",
+          "field": "seed"
+        }
+      ],
+      "min": 0,
+      "max": 9007199254740991
+    }
+  ],
+  "outputs": [
+    {
+      "node": "404",
+      "type": "video",
+      "label": "Video"
+    }
+  ],
+  "models": [
+    {
+      "repo": "smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models",
+      "file": "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors",
+      "dir": "diffusion_models",
+      "gb": 20.97,
+      "phase": "denoise",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "dseditor/minimax-h3-studio-assets",
+      "file": "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16_V2.safetensors",
+      "dir": "latent_upscale_models",
+      "gb": 0.69,
+      "phase": "denoise"
+    },
+    {
+      "url": "https://civitai.com/api/download/models/3391964",
+      "sha256": "4D4EA608992D72303E4971F78728F587F43ECB72490F365A042ED82E37A907CE",
+      "file": "minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors",
+      "dir": "loras",
+      "gb": 0.91,
+      "phase": "denoise"
+    },
+    {
+      "repo": "Kijai/MiniMax-H3-TAE",
+      "file": "vae_approx/taeh3.safetensors",
+      "dir": "vae_approx",
+      "gb": 0.01,
+      "phase": "denoise",
+      "optional": true,
+      "download_optional": true
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "dir": "text_encoders",
+      "gb": 27.14,
+      "phase": "encode",
+      "license": "MiniMax H3 Community License",
+      "allow_lite": false
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "dir": "vae",
+      "gb": 2.81,
+      "phase": "decode",
+      "license": "MiniMax H3 Community License"
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "dir": "vae",
+      "gb": 0.61,
+      "phase": "decode",
+      "license": "MiniMax H3 Community License"
+    }
+  ],
+  "custom_nodes": [
+    {
+      "repo": "https://github.com/T8mars/comfyui-minimax-h3-audio-T8",
+      "commit": "523e1af41530d83bc5e38825d43b8d48430669d3"
+    },
+    {
+      "repo": "https://github.com/facok/comfyui-SelfLift",
+      "commit": "835c3cf7919410f71f414688f049c6ca497789d0"
+    },
+    {
+      "repo": "https://github.com/yichengup/ComfyUI-YCNodes-MiniMax-H3",
+      "commit": "efbe83f69ffa97a251a575ce42edc7bf8005da0c"
+    },
+    {
+      "repo": "https://github.com/kijai/ComfyUI-KJNodes",
+      "commit": "2a64f592a9b27166642527dd42f759bc73431286"
+    },
+    {
+      "repo": "https://github.com/pixaroma/ComfyUI-Pixaroma",
+      "commit": "9c537a17ca7dcca6465b99ad0a9785cb643fd7ab"
+    },
+    {
+      "repo": "https://github.com/rgthree/rgthree-comfy",
+      "commit": "bc48c6aaeca87bedbc14245d89f9bc6be37a630e"
+    }
+  ],
+  "credits": [
+    "NPC học dựng AI — Ep4 combat workflow and Elf prompts",
+    "MiniMax H3 (MiniMax H3 Community License)"
+  ],
+  "test": {
+    "scene": "text-only",
+    "prompt": "A candle flickers beside a rain-streaked window. Rain taps softly against the glass.",
+    "duration": 2,
+    "megapixels": 0.4,
+    "seed": 42
+  }
+}

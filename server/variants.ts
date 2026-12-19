@@ -43,7 +43,7 @@ export function modelsFor(app: { models: Model[] }, variant: Variant): Model[] {
   if (variant !== "lite") return app.models;
   return app.models.map((m) => {
     if (!m.lite) return m;
-    const { lite, ...rest } = m;
+    const { lite, url: _url, sha256: _sha256, ...rest } = m;
     return { ...rest, repo: lite.repo, file: lite.file, gb: lite.gb, license: lite.license ?? m.license,
       gated: lite.gated ?? (lite.repo === m.repo ? m.gated : false) };
   });
