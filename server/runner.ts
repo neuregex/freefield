@@ -1,7 +1,7 @@
 // The waiter: turns form values into a filled workflow using only what app.json says,
 // asks the gateway to clear the GPU when the app's models change, and submits with the Comfy SDK.
 import { Comfy } from "@comfyorg/sdk";
-import type { App, Input } from "./registry.ts";
+import type { ApiWorkflow, App, Input } from "./registry.ts";
 import { isFileInput, modelKey } from "./registry.ts";
 import { modelsFor, renames, workflowRenames, type Variant } from "./variants.ts";
 
@@ -81,6 +81,10 @@ export function textValues(app: App, values: Values): Values {
 export function resolveValues(app: App, values: Values): Values {
   const out: Values = {};
   for (const input of app.inputs) {
+    if (input.omit_when) {
+      const { input: id, value } = input.omit_when;
+      if (String(values[id] ?? app.inputs.find((candidate) => candidate.id === id)?.default) === value) continue;
+    }
     let v = values[input.id];
     // "" is a choice when a select offers it ("Any" in a builder writes nothing); elsewhere it means "use the default"
     const emptyIsOption = input.type === "select" && (Boolean(input.multiple) || (input.options ?? []).some((o) => o.value === ""));
@@ -89,7 +93,7 @@ export function resolveValues(app: App, values: Values): Values {
       v = Math.floor(Math.random() * 2 ** 48);
     }
     if (v === undefined) {
-      if (input.required || isFileInput(input)) throw new InputError(`${input.id}: required`);
+      if (input.required || (isFileInput(input) && input.required !== false)) throw new InputError(`${input.id}: required`);
       continue;
     }
     if (isFileInput(input)) {
@@ -102,6 +106,22 @@ export function resolveValues(app: App, values: Values): Values {
     }
   }
   return out;
+}
+
+/** Drop absent file loaders and their links before submitting. Their consumers must have optional sockets. */
+export function pruneMissingFiles(app: App, values: Values, graph: ApiWorkflow): void {
+  const missing = new Set(app.inputs
+    .filter((input) => isFileInput(input) && values[input.id] === undefined)
+    .flatMap((input) => (input.bind ?? []).map((binding) => binding.node)));
+  if (!missing.size) return;
+  for (const id of missing) delete graph[id];
+  for (const node of Object.values(graph)) {
+    for (const [field, value] of Object.entries(node.inputs)) {
+      if (Array.isArray(value) && value.length === 2 && missing.has(value[0]) && Number.isInteger(value[1])) {
+        delete node.inputs[field];
+      }
+    }
+  }
 }
 
 export function renderTemplate(template: string, values: Values): string {
@@ -250,6 +270,7 @@ export class Runner {
     const values = resolveValues(app, rawValues);
     await this.prepare(app, variant);
     const wf = await this.comfy.workflows.fromFile(app.workflowPath);
+    pruneMissingFiles(app, values, wf.json as ApiWorkflow);
     const names = applyVariant(app, wf, variant);
     applyInputs(
       app,

@@ -50,6 +50,8 @@ function persist(app) {
 }
 
 const ACCEPT = { image: "image/*", video: "video/*", audio: "audio/*" };
+const activeInput = (input, form) => !input.omit_when || String(form.values[input.omit_when.input]) !== input.omit_when.value;
+const controlsFiles = (app, input) => app.inputs.some((i) => i.omit_when?.input === input.id);
 function fileMatches(type, file) {
   if (file.type) return file.type.startsWith(`${type}/`);
   const ext = extOf(file.name);
@@ -85,8 +87,8 @@ function dropMasksOf(app, id) {
 
 /** Put dropped or pasted files into the first matching slots. */
 function assignFiles(app, files) {
-  const slots = app.inputs.filter((i) => isMedia(i.type) && !i.paint);   // a painted mask is made with the brush, not dropped
   const f = formFor(app);
+  const slots = app.inputs.filter((i) => isMedia(i.type) && !i.paint && activeInput(i, f));   // a painted mask is made with the brush, not dropped
   let used = 0;
   for (const file of files) {
     const free = slots.find((s) => fileMatches(s.type, file) && !f.files[s.id]) || slots.find((s) => fileMatches(s.type, file));
@@ -107,6 +109,7 @@ function missingInputs(app) {
   const f = formFor(app);
   const out = [];
   for (const inp of app.inputs) {
+    if (!activeInput(inp, f)) continue;
     if (isMedia(inp.type)) { if (inp.required && !f.files[inp.id]) out.push(inp); continue; }
     if (inp.required && inp.type === "textarea" && !String(f.values[inp.id] ?? "").trim() && !inp.default) out.push(inp);
   }
@@ -117,6 +120,7 @@ function buildForm(app, { randomSeed = false } = {}) {
   const f = formFor(app);
   const fd = new FormData();
   for (const inp of app.inputs) {
+    if (!activeInput(inp, f)) continue;
     if (isMedia(inp.type)) { const x = f.files[inp.id]; if (x) fd.append(inp.id, x.file, x.file.name); continue; }
     const v = f.values[inp.id];
     if (inp.type === "toggle") { fd.append(inp.id, v ? "true" : "false"); continue; }
@@ -431,7 +435,7 @@ function versionChip(app, rerender) {
 function composerBar(app, rerenderBar) {
   const f = formFor(app);
   const pi = promptInput(app);
-  const mediaInputs = app.inputs.filter((i) => isMedia(i.type));
+  const mediaInputs = app.inputs.filter((i) => isMedia(i.type) && activeInput(i, f));
   const pickers = Object.fromEntries(mediaInputs.map((inp) => {
     const input = el("input", { type: "file", accept: ACCEPT[inp.type], hidden: true });
     input.addEventListener("change", () => { if (input.files[0] && setFile(app, inp, input.files[0])) rerenderBar(); input.value = ""; });
@@ -483,7 +487,7 @@ function composerBar(app, rerenderBar) {
 
   for (const inp of app.inputs) {
     if (isMedia(inp.type) || inp === pi) continue;
-    chips.push(chipFor(app, inp, f));
+    chips.push(chipFor(app, inp, f, rerenderBar));
   }
   if (app.presets?.length) {
     const presetChip = el("button", { class: `chip${f.preset ? " filled" : ""}`, type: "button" }, el("span", { class: "k" }, t("ws.preset")),
@@ -520,7 +524,7 @@ function persistSoon() {
   persistTimer = setTimeout(() => { for (const id of forms.keys()) { const a = byId.get(id); if (a) persist(a); } }, 400);
 }
 
-function chipFor(app, inp, f) {
+function chipFor(app, inp, f, rerender) {
   const set = (v) => { f.values[inp.id] = v; persistSoon(); };
   if (inp.type === "toggle") {
     const b = el("button", { class: `chip${f.values[inp.id] ? " on" : ""}`, type: "button", "aria-pressed": String(Boolean(f.values[inp.id])), title: inp.help || inp.label },
@@ -545,7 +549,10 @@ function chipFor(app, inp, f) {
       content = multiPicker(inp, f, () => { persistSoon(); draw(); });
     } else if (inp.type === "select") {
       content = el("div", {}, el("h4", {}, inp.label), ...(inp.options || []).map((o) => el("button", { class: "opt", type: "button",
-        "aria-selected": String(String(o.value) === String(f.values[inp.id])), onclick: () => { set(o.value); draw(); closePopover(); } },
+        "aria-selected": String(String(o.value) === String(f.values[inp.id])), onclick: () => {
+          set(o.value); closePopover();
+          if (controlsFiles(app, inp)) rerender(); else draw();
+        } },
         o.label, el("span", { class: "chk" }, icon("check")))));
     } else if (inp.type === "slider") {
       content = el("div", { class: "pad" }, rangeInput(inp, f.values[inp.id], (n) => { set(n); draw(); }), inp.help ? el("p", { class: "help" }, inp.help) : null);
@@ -643,7 +650,7 @@ function dropzone(app, inp, rerender) {
   return zone;
 }
 
-function sideField(app, inp, f, ui) {
+function sideField(app, inp, f, ui, rerender) {
   const set = (v) => { f.values[inp.id] = v; persistSoon(); };
   const help = inp.help ? el("p", { class: "help" }, inp.help) : null;
   if (inp.type === "textarea") {
@@ -665,14 +672,17 @@ function sideField(app, inp, f, ui) {
     if (short) {
       const seg = el("div", { class: "seg", role: "group", "aria-label": inp.label });
       const draw = () => seg.replaceChildren(...opts.map((o) => el("button", { type: "button", "aria-pressed": String(String(o.value) === String(f.values[inp.id])),
-        onclick: () => { set(o.value); draw(); } }, o.label)));
+        onclick: () => { set(o.value); if (controlsFiles(app, inp)) rerender(); else draw(); } }, o.label)));
       draw();
       return el("div", { class: "field" }, el("span", { class: "lbl" }, inp.label), seg, help);
     }
     const val = el("span", { class: "v" }, optionLabel(inp, f.values[inp.id]));
     const row = el("button", { class: "selrow", type: "button", "aria-haspopup": "dialog", "aria-label": inp.label }, val, icon("chevD"));
     row.onclick = () => popover(row, el("div", {}, el("h4", {}, inp.label), ...opts.map((o) => el("button", { class: "opt", type: "button",
-      "aria-selected": String(String(o.value) === String(f.values[inp.id])), onclick: () => { set(o.value); val.textContent = o.label; closePopover(); } },
+      "aria-selected": String(String(o.value) === String(f.values[inp.id])), onclick: () => {
+        set(o.value); closePopover();
+        if (controlsFiles(app, inp)) rerender(); else val.textContent = o.label;
+      } },
       o.label, el("span", { class: "chk" }, icon("check"))))), { width: Math.max(260, row.offsetWidth) });
     return el("div", { class: "field" }, el("span", { class: "lbl" }, inp.label), row, help);
   }
@@ -733,8 +743,9 @@ function sidebarPanel(app, rerenderSide) {
 
   const main = [], adv = [];
   for (const inp of app.inputs) {
+    if (!activeInput(inp, f)) continue;
     if (isMedia(inp.type)) main.push(dropzone(app, inp, rerenderSide));
-    else (isAdvanced(inp) ? adv : main).push(sideField(app, inp, f, ui));
+    else (isAdvanced(inp) ? adv : main).push(sideField(app, inp, f, ui, rerenderSide));
   }
   if (app.presets?.length) adv.unshift(presetField(app, f));
   const advanced = adv.length ? el("details", { class: "adv" }, el("summary", {}, t("ws.advanced"), icon("chevD", "i-chev")), el("div", { class: "in" }, ...adv)) : null;

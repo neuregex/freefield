@@ -121,6 +121,16 @@
         "help": { "type": "string" },
         "default": {},
         "required": { "type": "boolean" },
+        "omit_when": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "value"],
+          "properties": {
+            "input": { "type": "string" },
+            "value": { "type": "string" }
+          },
+          "description": "File input and its loader are omitted when the named select has this value."
+        },
         "min": { "type": "number" },
         "max": { "type": "number" },
         "step": { "type": "number" },
@@ -183,15 +193,21 @@
     "model": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["repo", "file", "dir", "gb", "phase"],
+      "required": ["file", "dir", "gb", "phase"],
+      "oneOf": [
+        { "required": ["repo"], "not": { "anyOf": [{ "required": ["url"] }, { "required": ["sha256"] }] } },
+        { "required": ["url"], "properties": { "gated": { "const": false } } }
+      ],
       "properties": {
         "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", "description": "Hugging Face repo id." },
+        "url": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Direct HTTPS download for a file hosted outside Hugging Face." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$", "description": "Checksum to verify before storing a direct download." },
         "file": { "type": "string", "description": "Path inside the repo. ComfyUI sees it by its base name." },
         "dir": {
           "enum": [
             "diffusion_models", "text_encoders", "vae", "loras", "checkpoints", "clip_vision",
             "latent_upscale_models", "upscale_models", "model_patches", "geometry_estimation",
-            "background_removal", "frame_interpolation", "audio_encoders", "embeddings", "detection"
+            "background_removal", "frame_interpolation", "audio_encoders", "embeddings", "detection", "vae_approx"
           ],
           "description": "ComfyUI models/ subfolder."
         },
@@ -202,7 +218,9 @@
         },
         "gated": { "type": "boolean", "description": "Needs accepting a license on Hugging Face and an HF token." },
         "license": { "type": "string" },
-        "optional": { "type": "boolean" }
+        "optional": { "type": "boolean" },
+        "download_optional": { "type": "boolean", "description": "If true, a download failure for this file does not fail the pack download." },
+        "allow_lite": { "type": "boolean", "description": "Set false when the workflow requires this weight format." }
       }
     },
     "customNode": {

@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_EXT = (".safetensors", ".gguf", ".pt", ".pth", ".bin", ".ckpt", ".sft")
-MODEL_DIRS = ["diffusion_models", "text_encoders", "vae", "loras", "checkpoints", "clip_vision",
+MODEL_DIRS = ["diffusion_models", "text_encoders", "vae", "vae_approx", "loras", "checkpoints", "clip_vision",
               "latent_upscale_models", "upscale_models", "model_patches", "geometry_estimation",
               "background_removal", "frame_interpolation", "audio_encoders", "embeddings", "detection", "unet", "clip"]
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
@@ -144,13 +144,13 @@ def validate(url: str, api: dict, label: str) -> bool:
     return False
 
 
-def lite_of(api: dict) -> dict | None:
+def lite_of(api: dict, pinned: set[str]) -> dict | None:
     """The same prompt loading the lite copies, as server/runner.ts swaps them; None when it loads none of them."""
     out = json.loads(json.dumps(api))
     hit = False
     for node in out.values():
         for k, v in node.get("inputs", {}).items():
-            if isinstance(v, str) and v in LITE:
+            if isinstance(v, str) and v in LITE and v not in pinned:
                 node["inputs"][k] = LITE[v]
                 hit = True
     return out if hit else None
@@ -196,7 +196,31 @@ def app_variants(app_dir: Path) -> list[tuple[str, dict]]:
         return api
 
     # no preset is a valid choice in the UI too, so check it alongside every preset
-    lite = lite_of(apply(base, None))
+    if selectors := {i["omit_when"]["input"] for i in manifest["inputs"] if i.get("omit_when")}:
+        sys.path.insert(0, str(ROOT / "lab"))
+        import core
+
+        def conditional_prompt(given: dict) -> dict:
+            api = json.loads(json.dumps(base))
+            core.apply(manifest, api, core.resolve_values(manifest, given))
+            return api
+
+        jobs = [(manifest["id"], conditional_prompt(test))]
+        for selector in (i for i in manifest["inputs"] if i["id"] in selectors):
+            for opt in selector["options"]:
+                if opt["value"] == test.get(selector["id"]):
+                    continue
+                given = {selector["id"]: opt["value"]}
+                for i in manifest["inputs"]:
+                    if i.get("omit_when", {}).get("input") != selector["id"]:
+                        continue
+                    if i["required"] or opt.get("sets"):
+                        given[i["id"]] = base[i["bind"][0]["node"]]["inputs"][i["bind"][0]["field"]]
+                jobs.append((f"{manifest['id']} [{opt['value']}]", conditional_prompt(given)))
+        return jobs
+
+    pinned = {Path(m["file"]).name for m in manifest["models"] if not m.get("allow_lite", True)}
+    lite = lite_of(apply(base, None), pinned)
     return [(manifest["id"], apply(base, None))] + \
         [(f"{manifest['id']} [{p['id']}]", apply(base, p)) for p in manifest.get("presets") or []] + \
         ([(f"{manifest['id']} [lite]", lite)] if lite else [])

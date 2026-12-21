@@ -1,0 +1,122 @@
+{
+  "pack": "video-h3-combat",
+  "apps": [
+    "h3-combat"
+  ],
+  "download_gb": 53.14,
+  "needs_hf_token": false,
+  "custom_nodes": [
+    {
+      "repo": "https://github.com/T8mars/comfyui-minimax-h3-audio-T8",
+      "commit": "523e1af41530d83bc5e38825d43b8d48430669d3"
+    },
+    {
+      "repo": "https://github.com/facok/comfyui-SelfLift",
+      "commit": "835c3cf7919410f71f414688f049c6ca497789d0"
+    },
+    {
+      "repo": "https://github.com/kijai/ComfyUI-KJNodes",
+      "commit": "2a64f592a9b27166642527dd42f759bc73431286"
+    },
+    {
+      "repo": "https://github.com/pixaroma/ComfyUI-Pixaroma",
+      "commit": "9c537a17ca7dcca6465b99ad0a9785cb643fd7ab"
+    },
+    {
+      "repo": "https://github.com/rgthree/rgthree-comfy",
+      "commit": "bc48c6aaeca87bedbc14245d89f9bc6be37a630e"
+    },
+    {
+      "repo": "https://github.com/yichengup/ComfyUI-YCNodes-MiniMax-H3",
+      "commit": "efbe83f69ffa97a251a575ce42edc7bf8005da0c"
+    }
+  ],
+  "models": [
+    {
+      "repo": "smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models",
+      "file": "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors",
+      "dir": "diffusion_models",
+      "gb": 20.97,
+      "name": "minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "repo": "dseditor/minimax-h3-studio-assets",
+      "file": "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16_V2.safetensors",
+      "dir": "latent_upscale_models",
+      "gb": 0.69,
+      "name": "minimax_h3_latent_upscaler_3d_fp16_V2.safetensors",
+      "gated": false,
+      "license": null,
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "url": "https://civitai.com/api/download/models/3391964",
+      "sha256": "4D4EA608992D72303E4971F78728F587F43ECB72490F365A042ED82E37A907CE",
+      "file": "minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors",
+      "dir": "loras",
+      "gb": 0.91,
+      "name": "minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors",
+      "gated": false,
+      "license": null,
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "dir": "text_encoders",
+      "gb": 27.14,
+      "name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_audio_vae_fp32.safetensors",
+      "dir": "vae",
+      "gb": 0.61,
+      "name": "minimax_h3_audio_vae_fp32.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "repo": "Comfy-Org/MiniMax-H3",
+      "file": "vae/minimax_h3_video_vae_int8_convrot.safetensors",
+      "dir": "vae",
+      "gb": 2.81,
+      "name": "minimax_h3_video_vae_int8_convrot.safetensors",
+      "gated": false,
+      "license": "MiniMax H3 Community License",
+      "used_by": [
+        "h3-combat"
+      ]
+    },
+    {
+      "repo": "Kijai/MiniMax-H3-TAE",
+      "file": "vae_approx/taeh3.safetensors",
+      "dir": "vae_approx",
+      "gb": 0.01,
+      "name": "taeh3.safetensors",
+      "gated": false,
+      "license": null,
+      "optional": true,
+      "used_by": [
+        "h3-combat"
+      ]
+    }
+  ]
+}

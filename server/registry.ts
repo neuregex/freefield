@@ -16,6 +16,7 @@ export type Input = {
   help?: string;
   default?: unknown;
   required?: boolean;
+  omit_when?: { input: string; value: string };
   min?: number;
   max?: number;
   step?: number;
@@ -31,7 +32,10 @@ export type Input = {
 export type Preset = { id: string; label: string; sets: SetField[] };
 export type Output = { node: string; type: "image" | "video" | "audio"; label?: string };
 export type Model = {
-  repo: string;
+  repo?: string;
+  url?: string;
+  sha256?: string;
+  allow_lite?: boolean;
   file: string;
   dir: string;
   gb: number;
@@ -117,6 +121,14 @@ function checkGraph(app: App, problems: Problem[], severity: Problem["severity"]
     }
   };
   for (const input of app.inputs) {
+    if (input.omit_when) {
+      const { input: id, value } = input.omit_when;
+      const selector = app.inputs.find((candidate) => candidate.id === id);
+      if (!isFileInput(input) || selector?.type !== "select" || selector.multiple ||
+          !selector.options?.some((option) => option.value === value)) {
+        say(`input "${input.id}": omit_when requires a file input and an option of a single select`);
+      }
+    }
     for (const b of input.bind ?? []) {
       has(b.node, b.field, `input "${input.id}"`);
       if (b.template) checkTemplate(b.template, `input "${input.id}"`);
@@ -210,7 +222,7 @@ export function loadRegistry(root = repoRoot()): { apps: App[]; problems: Proble
     const app: App = { ...manifest, dir };
     // the lite copies are attached after validation: app.json never names them (lite/variants.json does)
     app.models = manifest.models.map((m) => {
-      const lite = lites.get(basename(m.file));
+      const lite = m.allow_lite === false ? undefined : lites.get(basename(m.file));
       return lite ? { ...m, lite } : m;
     });
     const severity: Problem["severity"] = manifest.status === "ready" ? "error" : "warning";

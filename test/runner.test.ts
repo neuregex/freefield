@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadRegistry } from "../server/registry.ts";
-import { applyInputs, explainSubmitError, InputError, renderTemplate, resolveValues, Runner, type Settable } from "../server/runner.ts";
+import { applyInputs, explainSubmitError, InputError, pruneMissingFiles, renderTemplate, resolveValues, Runner, type Settable } from "../server/runner.ts";
 
 const { apps } = loadRegistry();
 const byId = (id: string) => apps.find((a) => a.id === id)!;
@@ -47,6 +47,35 @@ test("select values must be one of the options", () => {
 
 test("missing files are rejected", () => {
   assert.throws(() => resolveValues(byId("edit"), { instruction: "x" }), /image: required/);
+});
+
+test("H3 Combat keeps reference slots and unlinks omitted loaders", () => {
+  const app = byId("h3-combat");
+  const image = { bytes: new Uint8Array([1]), name: "ref.png" };
+  assert.throws(() => resolveValues(app, { ref1: image, ref2: image }), /ref3: required/);
+  const values = resolveValues(app, { scene: "elf-2", ref1: image, ref2: image, ref3: image, ref4: image });
+  const graph = structuredClone(app.graph!);
+  pruneMissingFiles(app, values, graph);
+  assert.deepEqual(graph["265"].inputs["ref_images.ref_image_3"], ["43", 0]);
+  assert.equal(graph["265"].inputs["ref_images.ref_image_4"], undefined);
+  assert.equal(graph["19"], undefined);
+  const wf = recorder();
+  applyInputs(app, values, wf, (file) => file.name);
+  assert.match(String(wf.sets["265.prompt"]), /^subject_definitions:\n/);
+  assert.equal(wf.sets["259.value"], 9.4);
+  assert.equal(wf.sets["43.image"], "ref.png");
+
+  const smoke = resolveValues(app, { ...app.test, ref1: image });
+  assert.equal(smoke.ref1, undefined);
+  const smokeGraph = structuredClone(app.graph!);
+  pruneMissingFiles(app, smoke, smokeGraph);
+  assert.ok(Object.keys(smokeGraph["265"].inputs).every((key) => !key.startsWith("ref_images.")));
+  assert.ok(Object.values(smokeGraph).every((node) => node.class_type !== "LoadImage"));
+  const smokeWf = recorder();
+  applyInputs(app, smoke, smokeWf, () => assert.fail("text-only mode sends no files"));
+  assert.equal(smokeWf.sets["265.task_type"], "T2VA");
+  assert.equal(smokeWf.sets["259.value"], 2);
+  assert.equal(smokeWf.sets["252.megapixels"], 0.4);
 });
 
 test("cinema studio composes the prompt from every select", () => {

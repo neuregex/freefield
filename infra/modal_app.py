@@ -37,17 +37,19 @@ app = modal.App("freefield")
 image = build_image().add_local_python_source("infra")
 
 
-@app.function(image=image, volumes={"/models": models_volume}, secrets=[hf_secret], timeout=4 * 3600, cpu=4, memory=8192)
+@app.function(image=image, volumes={"/models": models_volume}, secrets=[hf_secret], timeout=4 * 3600, cpu=8, memory=16384)
 def download(pack: str) -> dict:
     """Fetch every model a pack needs into the volume. Safe to re-run; existing files are skipped."""
     spec = json.loads(Path(f"/freefield/packs/{pack}.json").read_text())
-    print(f"pack {pack}: {len(spec['models'])} files, {spec['download_gb']:.1f} GB")
-    fetched, failed = ensure_models(spec["models"])
+    print(f"pack {pack}: {len(spec['models'])} files, {spec['download_gb']:.1f} GB", flush=True)
+    fetched, failed = ensure_models(spec["models"], on_file=models_volume.commit)
     models_volume.commit()   # keep what did arrive
-    if failed:
-        raise RuntimeError(f"{len(failed)} of {len(spec['models'])} files could not be downloaded:\n"
-                           + "\n".join(f"  {k}: {v}" for k, v in failed.items()))
-    return {"pack": pack, "fetched": fetched, "total_files": len(spec["models"])}
+    optional = {m["name"] for m in spec["models"] if m.get("optional")}
+    required_failures = {name: reason for name, reason in failed.items() if name not in optional}
+    if required_failures:
+        raise RuntimeError(f"{len(required_failures)} required files could not be downloaded:\n"
+                           + "\n".join(f"  {k}: {v}" for k, v in required_failures.items()))
+    return {"pack": pack, "fetched": fetched, "total_files": len(spec["models"]), "optional_failures": failed}
 
 
 @app.function(
@@ -56,7 +58,7 @@ def download(pack: str) -> dict:
     volumes={"/models": models_volume},
     secrets=[freefield_secret],
     timeout=24 * 3600,
-    scaledown_window=600,      # stays warm 10 min after the last request
+    scaledown_window=300,      # stays warm 5 min after the last request to save credits
     max_containers=1,          # one ComfyUI owns the GPU; the gateway queues the rest
 )
 @modal.concurrent(max_inputs=64)

@@ -10,7 +10,7 @@ loads those copies instead. packs/<pack>-lite.json downloads what the lite versi
 every file they share with the full version), and the VRAM map says, for 8 to 80 GB cards, whether each version fits,
 runs offloading part of its weights to RAM (slower; needs `ram_gb` of RAM) or does not run.
 
-VRAM numbers here are weight sizes from the Hub, not measurements. "Whole" assumes every
+VRAM numbers here are weight sizes from the manifests, not measurements. "Whole" assumes every
 model sits on the GPU at once; "largest phase" assumes ComfyUI keeps only the models of
 the current step (text encoding, denoising, decoding) and offloads the rest, which is
 what it does when VRAM is short. Activations come on top and are not estimated. The
@@ -57,17 +57,19 @@ def models_for(a: dict, variant: str) -> list[dict]:
         return a.get("models", [])
     out = []
     for m in a.get("models", []):
-        lite = LITE.get(basename(m["file"]))
+        lite = LITE.get(basename(m["file"])) if m.get("allow_lite", True) else None
         if lite:
-            m = {**m, "repo": lite["repo"], "file": lite["file"], "gb": lite["gb"],
+            m = {**{k: v for k, v in m.items() if k not in ("url", "sha256")},
+                 "repo": lite["repo"], "file": lite["file"], "gb": lite["gb"],
                  "license": lite.get("license", m.get("license")),
-                 "gated": lite.get("gated", m.get("gated") if lite["repo"] == m["repo"] else False)}
+                 "gated": lite.get("gated", m.get("gated") if lite["repo"] == m.get("repo") else False)}
         out.append(m)
     return out
 
 
 def has_lite(a: dict) -> bool:
-    return any(not m.get("optional") and basename(m["file"]) in LITE for m in a.get("models", []))
+    return any(not m.get("optional") and m.get("allow_lite", True) and basename(m["file"]) in LITE
+               for m in a.get("models", []))
 
 
 def example_peaks() -> dict[str, dict]:
@@ -124,9 +126,12 @@ def add_to_pack(p: dict, a: dict, variant: str) -> None:
     p["apps"].append(a["id"])
     for m in models_for(a, variant):
         key = f"{m['dir']}/{basename(m['file'])}"
-        entry = p["models"].setdefault(key, {**{k: m[k] for k in ("repo", "file", "dir", "gb")},
+        entry = p["models"].setdefault(key, {**{k: m[k] for k in ("repo", "url", "sha256", "file", "dir", "gb") if k in m},
                                              "name": basename(m["file"]), "gated": bool(m.get("gated")),
-                                             "license": m.get("license"), "used_by": []})
+                                             "license": m.get("license"),
+                                             **({"optional": True} if m.get("download_optional") else {}), "used_by": []})
+        if not m.get("download_optional"):
+            entry.pop("optional", None)
         entry["used_by"].append(a["id"])
     for c in a.get("custom_nodes", []):
         p["custom_nodes"][c["repo"]] = c["commit"]
@@ -143,7 +148,7 @@ def write_packs(apps: list[dict]) -> None:
     d = ROOT / "packs"
     d.mkdir(exist_ok=True)
     for name, p in packs.items():
-        (d / f"{name}.json").write_text(json.dumps(p, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (d / f"{name}.json").write_text(json.dumps(p, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     # "gated": a file of each repo that asks for a license, to ask Hugging Face whether a token can read it before
     # anything downloads; "default": what a pod downloads without FREEFIELD_PACKS
     defaults = default_packs()
@@ -153,7 +158,7 @@ def write_packs(apps: list[dict]) -> None:
                     **({"variant": "lite", "of": p["of"]} if p.get("variant") == "lite" else {}),
                     **({"lite": f"{name}-lite"} if f"{name}-lite" in packs else {})}
              for name, p in packs.items()}
-    (d / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    (d / "index.json").write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8", newline="\n")
     for name, p in packs.items():
         print(f"packs/{name}.json  {len(p['models'])} files  {p['download_gb']:.1f} GB  apps: {', '.join(p['apps'])}")
 
@@ -312,7 +317,7 @@ def write_readme_table(counts: list[dict], with_models: int) -> None:
               "The studio's GPU picker says it app by app, for your card and your RAM.", README_END]
     head, rest = text.split(README_START, 1)
     tail = rest.split(README_END, 1)[1]
-    readme.write_text(head + "\n".join(lines) + tail, encoding="utf-8")
+    readme.write_text(head + "\n".join(lines) + tail, encoding="utf-8", newline="\n")
 
 
 def load_measured() -> dict:
@@ -338,13 +343,13 @@ def write_vram(apps: list[dict], quiet: bool = False) -> None:
     docs.mkdir(exist_ok=True)
     (docs / "vram-map.json").write_text(json.dumps({"local_gb": LOCAL_GB, "headroom_gb": HEADROOM_GB, "tiers": TIERS,
                                                     "ram_os_gb": RAM_OS_GB, "counts": counts, "apps": rows},
-                                                   indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                                                   indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     with_models = sum(1 for r in rows if r["verdict_24gb"] != "no models")
     lines = [
         "# VRAM map",
         "",
         "Generated by `python tools/catalog.py vram` from the apps' `app.json` and `lite/variants.json`. Weight sizes come",
-        "from the Hugging Face Hub; activations are **not** included.",
+        "from those manifests; activations are **not** included.",
         "",
         "## By card size",
         "",
@@ -382,7 +387,7 @@ def write_vram(apps: list[dict], quiet: bool = False) -> None:
         lite_cell = f"{lite['largest_phase_gb']:.1f} GB" if lite else "—"
         cells = " | ".join("—" if r["verdict_24gb"] == "no models" else tier_cell(r["tiers"][str(t)]) for t in TIERS)
         lines.append(f"| `{r['id']}` | {r['largest_phase']} {r['largest_phase_gb']:.1f} GB | {lite_cell} | {cells} | {peak} |")
-    (docs / "vram-map.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (docs / "vram-map.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     write_readme_table(counts, with_models)
     if quiet:
         return

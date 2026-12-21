@@ -179,8 +179,12 @@ def text_values(manifest: dict, values: dict) -> dict:
 
 def resolve_values(manifest: dict, given: dict) -> dict:
     values = {}
+    defaults = {inp["id"]: inp.get("default") for inp in manifest.get("inputs", [])}
     for inp in manifest.get("inputs", []):
-        v = given.get(inp["id"], inp.get("default"))
+        omit = inp.get("omit_when")
+        if omit and given.get(omit["input"], defaults.get(omit["input"])) == omit["value"]:
+            continue
+        v = given.get(inp["id"], defaults[inp["id"]])
         if inp["type"] == "seed" and v in (None, -1, "-1"):
             v = 42   # fixed, so cases are comparable
         if inp.get("multiple"):
@@ -192,6 +196,19 @@ def resolve_values(manifest: dict, given: dict) -> dict:
 
 def apply(manifest: dict, api: dict, values: dict, preset: str | None = None) -> None:
     values = text_values(manifest, values)
+    missing = {
+        b["node"] for inp in manifest.get("inputs", [])
+        if inp["type"] in FILE_TYPES and inp["id"] not in values and (inp.get("omit_when") or inp.get("required") is False)
+        for b in inp.get("bind", [])
+    }
+    if missing:
+        for node_id in missing:
+            api.pop(node_id, None)
+        for node in api.values():
+            for field, value in list(node["inputs"].items()):
+                if (isinstance(value, list) and len(value) == 2 and isinstance(value[0], str)
+                        and value[0] in missing and isinstance(value[1], int)):
+                    del node["inputs"][field]
     for inp in manifest.get("inputs", []):
         if inp["id"] not in values:
             continue
@@ -243,6 +260,9 @@ def build_case(apps_dir: Path, case: dict, file_value) -> tuple[dict, dict, dict
         add_loras(api, case["loras"])
     if case.get("variant") == "lite":   # the same swap as server/runner.ts: every input naming a full file
         names = lite_names()
+        for m in manifest["models"]:
+            if m.get("allow_lite") is False:
+                names.pop(m["file"].rsplit("/", 1)[-1], None)
         if case.get("swap") is not None:   # lab/lite_modal.py --step compare: only these full files
             names = {full: lite for full, lite in names.items() if full in case["swap"]}
         for node in api.values():
@@ -291,8 +311,10 @@ def models_for_cases(cases: list[dict], apps_dir: Path) -> list[dict]:
         models = manifest.get("models", [])
         if c.get("variant") == "lite":
             swap = c.get("swap")   # None: every file with a lite copy
-            models = [{**m, "repo": copies[b]["repo"], "file": copies[b]["file"], "gb": copies[b]["gb"]}
-                      if (b := m["file"].rsplit("/", 1)[-1]) in copies and (swap is None or b in swap) else m
+            models = [{**{k: v for k, v in m.items() if k not in ("url", "sha256")},
+                       "repo": copies[b]["repo"], "file": copies[b]["file"], "gb": copies[b]["gb"]}
+                      if ((b := m["file"].rsplit("/", 1)[-1]) in copies and m.get("allow_lite", True)
+                          and (swap is None or b in swap)) else m
                       for m in models]
         for m in models + extra:
             key = (m["dir"], m["file"].rsplit("/", 1)[-1])

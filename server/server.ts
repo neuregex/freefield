@@ -198,7 +198,7 @@ function publicApp(a: App, files: Set<string> | null = null, downloads: Download
     presets: (a.presets ?? []).map((p) => ({ id: p.id, label: p.label })),
     outputs: a.outputs.map((o) => ({ type: o.type, label: o.label ?? null })),
     models: a.models.map((m) => ({
-      name: m.file.split("/").pop(), repo: m.repo, gb: m.gb, license: m.license ?? null,
+      name: m.file.split("/").pop(), repo: m.repo ?? m.url, gb: m.gb, license: m.license ?? null,
       gated: Boolean(m.gated), optional: Boolean(m.optional), phase: m.phase,
       lite: m.lite ? { name: m.lite.file.split("/").pop(), repo: m.lite.repo, gb: m.lite.gb, format: m.lite.format, source: m.lite.source } : null,
     })),
