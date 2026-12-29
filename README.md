@@ -391,6 +391,9 @@ card under 24 GB, download the `-lite` packs (`python tools/local_backend.py dow
 CPU-only machine, setup to a finished run of the model-free `smoke` app through the gateway; the GPU apps send the
 same workflows as on Modal.
 
+For two CUDA GPUs, the opt-in [experimental dual-GPU component placement](docs/dual-gpu-placement.md)
+supports selected workflows, with per-device memory reporting (not pooled VRAM). Default behavior remains single-device.
+
 ### The web app
 
 `npm run serve` opens a studio laid out like the one it rebuilds:

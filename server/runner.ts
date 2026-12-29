@@ -4,6 +4,7 @@ import { Comfy } from "@comfyorg/sdk";
 import type { App, Input } from "./registry.ts";
 import { isFileInput, modelKey } from "./registry.ts";
 import { modelsFor, renames, workflowRenames, type Variant } from "./variants.ts";
+import { parseGpuMode, profileFor, rewriteForDualPlacement, requireDualCuda, type DeviceStatus, type GpuMode } from "./multigpu.ts";
 
 export type FileValue = { bytes: Uint8Array; name: string; type?: string };
 export type Values = Record<string, unknown>;
@@ -203,12 +204,14 @@ export type RunnerOptions = {
   /** Let draft apps run too (default: FREEFIELD_DRAFTS=1). Drafts have a workflow nobody has run on a GPU yet. */
   allowDrafts?: boolean;
   fetch?: typeof fetch;
+  gpuMode?: GpuMode;
 };
 
 export class Runner {
   readonly baseUrl: string;
   readonly token?: string;
   readonly allowDrafts: boolean;
+  readonly gpuMode: GpuMode;
   private comfy: Comfy;
   private doFetch: typeof fetch;
 
@@ -217,6 +220,7 @@ export class Runner {
     if (!this.baseUrl) throw new Error("Set COMFY_BASE_URL to the gateway URL");
     this.token = opts.token ?? process.env.FREEFIELD_TOKEN ?? undefined;
     this.allowDrafts = opts.allowDrafts ?? process.env.FREEFIELD_DRAFTS === "1";
+    this.gpuMode = opts.gpuMode ?? parseGpuMode(process.env.FREEFIELD_GPU_MODE);
     process.env.COMFY_BASE_URL = this.baseUrl; // the SDK reads its base URL from the environment
     this.doFetch = opts.fetch ?? fetch;
     this.comfy = new Comfy({ apiKey: this.token, clientInfo: "freefield", fetch: opts.fetch });
@@ -248,8 +252,24 @@ export class Runner {
       throw new InputError(`${app.id} is a draft; set FREEFIELD_DRAFTS=1 (or pass --draft) to run it anyway`);
     }
     const values = resolveValues(app, rawValues);
+    const useDual = this.gpuMode === "dual-placement" && Boolean(profileFor(app.id, variant));
+    // The pinned Select*Device nodes allow unavailable GPU IDs at validation time and pass through at runtime.
+    // Verify two actual CUDA devices on the backend, never silently pretend a second GPU is available.
+    const graph = useDual ? rewriteForDualPlacement(app, variant) : undefined;
+    if (useDual) {
+      const status = await this.doFetch(`${this.baseUrl}/freefield/status`, {
+        headers: this.token ? { authorization: `Bearer ${this.token}` } : {},
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!status.ok) throw new InputError(`cannot verify dual CUDA devices: gateway status ${status.status}`);
+      try {
+        requireDualCuda(await status.json() as DeviceStatus);
+      } catch (e) {
+        throw new InputError((e as Error).message);
+      }
+    }
     await this.prepare(app, variant);
-    const wf = await this.comfy.workflows.fromFile(app.workflowPath);
+    const wf = graph ? this.comfy.workflows.fromJson(graph) : await this.comfy.workflows.fromFile(app.workflowPath);
     const names = applyVariant(app, wf, variant);
     applyInputs(
       app,
