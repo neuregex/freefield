@@ -59,12 +59,17 @@ function gpuPill() {
       else if (g.waking) lines.push(el("p", { class: "help" }, t("gpu.pop.waking")));
       else if (g.warm) {
         lines.push(el("p", { class: "help" }, t(!g.always_on ? "gpu.pop.ready" : g.host === "this computer" ? "gpu.pop.local" : "gpu.pop.always")));
-        if (g.device?.vram_total_gb) {
+        const cards = g.device?.devices?.length ? g.device.devices : (g.device ? [g.device] : []);
+        for (const card of cards.filter((d) => d.vram_total_gb)) {
+          const label = card.index !== null && card.index !== undefined ? `GPU ${card.index} · ${card.name || ""}` : card.name || "GPU";
           lines.push(el("div", { style: { display: "grid", gap: "6px" } },
-            el("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "12.5px" } }, el("span", { class: "dim" }, `${t("gpu.pop.vram")} · ${g.device.name || "GPU"}`),
-              el("b", {}, `${g.device.vram_used_gb} / ${g.device.vram_total_gb} ${t("unit.gb")}`)),
-            el("div", { class: "vbar" }, el("i", { style: { width: `${(g.device.vram_used_gb / g.device.vram_total_gb) * 100}%` } }))));
+            el("div", { style: { display: "flex", justifyContent: "space-between", fontSize: "12.5px" } }, el("span", { class: "dim" }, `${t("gpu.pop.vram")} · ${label}`),
+              el("b", {}, `${card.vram_used_gb ?? "?"} / ${card.vram_total_gb} ${t("unit.gb")}`)),
+            el("div", { class: "vbar" }, el("i", { style: { width: `${((card.vram_used_gb ?? 0) / card.vram_total_gb) * 100}%` } }))));
         }
+        if (g.device?.mode === "dual-placement") lines.push(el("p", { class: "help" },
+          "Experimental dual component placement on selected workflows; per-card VRAM, not pooled."));
+
         if (g.device?.app) lines.push(el("p", { class: "help" }, `${t("gpu.pop.loaded")}: ${byId.get(g.device.app)?.name ?? g.device.app}`));
       } else lines.push(el("p", { class: "help" }, t("gpu.pop.asleep")), wake);
       if (g.running) lines.push(el("p", { class: "help" }, t("gpu.pop.running", { n: g.running })));

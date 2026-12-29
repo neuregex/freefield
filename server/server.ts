@@ -40,8 +40,10 @@ import { DOOR_HTML, foreign, Guard, ownerDoor, plainHttpToIp } from "./guard.ts"
 import { needOf, refusal, type Downloads } from "./models.ts";
 import { hasLite, parseVariant, versionGb, type Variant } from "./variants.ts";
 import { DesktopIcon } from "./desktop.ts";
+import { placementInfo, parseGpuMode } from "./multigpu.ts";
 
 const root = repoRoot();
+const gpuMode = parseGpuMode(process.env.FREEFIELD_GPU_MODE);
 const { apps, problems } = loadRegistry(root);
 for (const p of problems.filter((x) => x.severity === "error")) console.error(`[registry] ${p.app}: ${p.message}`);
 const byId = new Map(apps.map((a) => [a.id, a]));
@@ -216,6 +218,7 @@ function publicApp(a: App, files: Set<string> | null = null, downloads: Download
     } : null,
     credits: a.credits ?? [],
     notes: a.notes ?? null,
+    gpu_placement: placementInfo(a.id, gpuMode),
   };
 }
 
@@ -331,10 +334,15 @@ async function gpuStatus(withDevice = false) {
     });
     if (res.ok) {
       const s = (await res.json()) as { app?: string; comfyui?: { system?: { ram_total?: number };
-        devices?: { name?: string; vram_total?: number; vram_free?: number }[] } };
+        devices?: { name?: string; type?: string; index?: number; vram_total?: number; vram_free?: number }[] } };
       const d = s.comfyui?.devices?.[0];
+      const devices = (s.comfyui?.devices ?? []).map((card) => ({
+        name: card.name ?? null, type: card.type ?? null, index: card.index ?? null,
+        vram_total_gb: card.vram_total ? +(card.vram_total / 2 ** 30).toFixed(1) : null,
+        vram_used_gb: card.vram_total && card.vram_free !== undefined ? +((card.vram_total - card.vram_free) / 2 ** 30).toFixed(1) : null,
+      }));
       const ram = s.comfyui?.system?.ram_total;
-      device = { app: s.app ?? null, name: d?.name ?? null,
+      device = { app: s.app ?? null, name: d?.name ?? null, devices, mode: gpuMode, pooled_vram: false,
         vram_total_gb: d?.vram_total ? +(d.vram_total / 2 ** 30).toFixed(1) : null,
         vram_used_gb: d?.vram_total && d.vram_free !== undefined ? +((d.vram_total - d.vram_free) / 2 ** 30).toFixed(1) : null,
         // the studio's "My GPU" picks the card size from these on a backend that never sleeps (web/js/mygpu.js)

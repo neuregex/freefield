@@ -907,6 +907,9 @@ function howTab(app) {
       el("p", {}, t("how.download")), el("pre", { class: "code" }, `modal run infra/modal_app.py::download --pack ${app.pack}`
         + (app.lite ? `\nmodal run infra/modal_app.py::download --pack ${app.lite.pack}   # ${t("ver.lite")}` : "")),
       el("p", {}, t("how.cli")), el("pre", { class: "code" }, cliLine(app))),
+    app.gpu_placement ? el("div", { class: "card" }, el("h3", {}, icon("bolt"), "Experimental dual GPU placement"),
+      el("p", {}, app.gpu_placement.notes),
+      el("p", { class: "help" }, `Enabled variants: ${app.gpu_placement.variants.join(", ")}. ${app.gpu_placement.variants.includes(variantFor(app)) ? "This variant requests placement on two cards." : "This variant remains single GPU."} ${app.gpu_placement.tested_variants.includes(variantFor(app)) ? "One dual-GPU run tested; other inputs and sizes not validated." : "GPU execution of this variant not yet verified."} VRAM is not pooled.`)) : null,
     app.models.length ? el("div", { class: "card" }, el("h3", {}, icon("box"), t("how.models"), el("span", { class: "dim", style: { marginLeft: "auto", fontWeight: 500 } },
       t("how.total", { gb: total.toFixed(1) }), app.lite ? ` · ${t("how.total.lite", { gb: gbOf(app.lite.gb) })}` : "")),
       el("table", { class: "models" }, el("tbody", {}, ...app.models.map((m) => el("tr", {},
